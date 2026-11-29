@@ -138,3 +138,124 @@ do $$ begin
   grant execute on function public.hook_so_convidados(jsonb) to supabase_auth_admin;
 exception when undefined_object then null; end $$;
 revoke execute on function public.hook_so_convidados(jsonb) from authenticated, anon, public;
+
+-- 6) Proteções extra
+-- 6a) A conta de administrador só se cria uma vez (mesmo que um dia seja apagada)
+create table if not exists public.app_config (key text primary key, value text not null);
+alter table public.app_config enable row level security;
+revoke all on public.app_config from anon, authenticated;
+insert into public.app_config (key, value)
+  select 'admin_criado', '1' where exists (select 1 from public.members where role = 'admin')
+  on conflict (key) do nothing;
+
+create or replace function public.has_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.app_config where key = 'admin_criado')
+      or exists (select 1 from public.members where role = 'admin')
+$$;
+
+create or replace function public.entrar() returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  r text;
+  em text;
+  inv public.invites%rowtype;
+begin
+  if auth.uid() is null then return null; end if;
+  select role into r from public.members where user_id = auth.uid();
+  if r is not null then return r; end if;
+  select lower(email) into em from auth.users where id = auth.uid();
+  perform pg_advisory_xact_lock(hashtext('fcr-entrar'));
+  if not exists (select 1 from public.app_config where key = 'admin_criado')
+     and not exists (select 1 from public.members where role = 'admin') then
+    insert into public.members (user_id, email, name, role)
+    values (auth.uid(), em, coalesce((select raw_user_meta_data->>'name' from auth.users where id = auth.uid()), ''), 'admin');
+    insert into public.app_config (key, value) values ('admin_criado', '1') on conflict (key) do nothing;
+    return 'admin';
+  end if;
+  select * into inv from public.invites where email = em;
+  if not found then return null; end if;
+  insert into public.members (user_id, email, name, role) values (auth.uid(), em, inv.name, inv.role);
+  delete from public.invites where email = em;
+  return inv.role;
+end
+$$;
+
+create or replace function public.hook_so_convidados(event jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare em text := lower(event->'user'->>'email');
+begin
+  if not exists (select 1 from public.app_config where key = 'admin_criado')
+     and not exists (select 1 from public.members where role = 'admin') then return '{}'::jsonb; end if;
+  if exists (select 1 from public.invites where email = em) then return '{}'::jsonb; end if;
+  return jsonb_build_object('error', jsonb_build_object('message', 'Só o administrador pode criar contas.', 'http_code', 403));
+end $$;
+revoke all on function public.entrar() from public;
+grant execute on function public.entrar() to authenticated;
+grant execute on function public.has_admin() to anon, authenticated;
+revoke execute on function public.hook_so_convidados(jsonb) from authenticated, anon, public;
+
+-- 6b) Limites: só os caminhos que a app usa, no máximo 1,5 MB por registo e 300 registos
+alter table public.docs add column if not exists updated_by uuid default auth.uid();
+do $$ begin
+  alter table public.docs add constraint docs_caminho check (path ~ '^(app/state|brand/logo|photos/[A-Za-z0-9_-]{1,60})$');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.docs add constraint docs_tamanho check (octet_length(data::text) <= 1500000);
+exception when duplicate_object then null; end $$;
+create or replace function public.docs_limite() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.docs) >= 300 then
+    raise exception 'Limite de registos atingido';
+  end if;
+  return new;
+end $$;
+drop trigger if exists docs_limite on public.docs;
+create trigger docs_limite before insert on public.docs for each row execute function public.docs_limite();
+
+-- 6c) Histórico: guarda a versão anterior antes de cada alteração (uma por sessão de edição de 10 min),
+--     com quem a substituiu. Só o administrador vê e repõe.
+create table if not exists public.docs_history (
+  id bigserial primary key,
+  path text not null,
+  data jsonb not null,
+  saved_at timestamptz,
+  saved_by uuid,
+  replaced_at timestamptz not null default now(),
+  replaced_by uuid,
+  replaced_by_email text
+);
+create index if not exists docs_history_path on public.docs_history (path, id desc);
+alter table public.docs_history enable row level security;
+revoke all on public.docs_history from anon, authenticated;
+grant select on public.docs_history to authenticated;
+drop policy if exists "historico admin" on public.docs_history;
+create policy "historico admin" on public.docs_history for select to authenticated
+  using (public.my_role() = 'admin');
+
+create or replace function public.docs_guardar_historico() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    new.updated_at := now();
+    new.updated_by := auth.uid();
+    if new.data is not distinct from old.data then return new; end if;
+  end if;
+  if not exists (select 1 from public.docs_history
+                 where path = old.path and replaced_at > now() - interval '10 minutes'
+                   and replaced_by is not distinct from auth.uid()) then
+    insert into public.docs_history (path, data, saved_at, saved_by, replaced_by, replaced_by_email)
+    values (old.path, old.data, old.updated_at, old.updated_by, auth.uid(),
+            (select email from public.members where user_id = auth.uid()));
+    delete from public.docs_history
+     where path = old.path
+       and id not in (select id from public.docs_history where path = old.path order by id desc
+                      limit case when old.path = 'app/state' then 60 else 5 end);
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+drop trigger if exists docs_historico on public.docs;
+create trigger docs_historico before update or delete on public.docs
+  for each row execute function public.docs_guardar_historico();

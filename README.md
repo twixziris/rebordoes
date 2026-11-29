@@ -15,7 +15,7 @@ Fica com o ícone do Rebordões e abre em ecrã inteiro, sem barras do navegador
 1. **Base de dados (Supabase, grátis):** cria um projeto em supabase.com, abre o *SQL Editor*, cola o conteúdo de `supabase-setup.sql` e carrega em *Run*. (Pode correr-se outra vez sem perder dados.)
 2. Em *Project Settings → API*, copia o **Project URL** e a chave **anon public** e coloca-os em `index.html`, na linha `const SUPA={url:'',key:''};`.
 3. No Supabase, em *Authentication → URL Configuration*, põe em **Site URL** o endereço da app (`https://twixziris.github.io/rebordoes/`), para os links dos emails abrirem a app.
-4. Em *Authentication → Sign In / Providers → Email*, desliga **Confirm email** (assim as contas que crias funcionam logo, sem emails de confirmação).
+4. Em *Authentication → Sign In / Providers*, desliga **Confirm email** (as contas que crias funcionam logo) e, em *Email*, põe **Minimum password length** em 8 e **Password requirements** em letras e números.
 5. **GitHub Pages:** no repositório, *Settings → Pages → Deploy from a branch → main / (root) → Save*.
 6. Em *Authentication → Auth Hooks*, adiciona um **Before User Created hook** do tipo Postgres com a função `hook_so_convidados` (assim só se criam contas que o administrador adicionou).
 7. Abre a app e carrega em **Primeira vez? Criar a conta de administrador**. A primeira conta criada fica administrador.
@@ -28,11 +28,16 @@ O plantel, os jogos, a agenda e as fotos das jogadoras estão só na base de dad
 - **Equipa técnica:** vê e altera.
 - **Jogadora:** só vê.
 
-Em *Gerir contas* escolhes o nome, o email, o papel e uma password inicial; a app mostra uma mensagem pronta a enviar à pessoa. Cada pessoa pode mudar a password em *A minha conta*. As regras ficam na base de dados, por isso uma jogadora não consegue alterar nada mesmo que mexa no código.
+Em *Gerir contas* escolhes o nome, o email (escrito duas vezes), o papel e uma password inicial; a app mostra uma mensagem pronta a enviar à pessoa, que tem de escolher uma password nova na primeira entrada.
+
+## Cópias de segurança
+
+Antes de cada alteração, a base de dados guarda a versão anterior e quem a substituiu (as últimas 60). O administrador vê-as e repõe-nas em *A minha conta → Cópias de segurança*, onde também pode descarregar tudo para um ficheiro e repô-lo. Guarda esse ficheiro num sítio privado. As regras ficam na base de dados, por isso uma jogadora não consegue alterar nada mesmo que mexa no código.
 
 ## Ficheiros
 
-- `index.html` — a app.
+- `index.html` e `app.js` — a app.
+- `fonts/` — letras Montserrat e Barlow Condensed (licença OFL), servidas pela própria app.
 - `logos.json` — emblemas do clube e dos adversários.
 - `manifest.webmanifest`, `sw.js`, `icons/` — instalação como app e funcionamento sem rede.
 - `supabase-setup.sql` — cria a tabela da base de dados.
