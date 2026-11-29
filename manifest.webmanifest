@@ -1,0 +1,17 @@
+{
+  "name": "FC Rebordões · Gestão",
+  "short_name": "Rebordões",
+  "description": "Gestão da equipa de futsal feminino do FC Rebordões: plantel, jogos, calendário, estatísticas e quadro tático.",
+  "lang": "pt-PT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#061030",
+  "theme_color": "#061030",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
