@@ -1283,8 +1283,9 @@ $('#pCat').addEventListener('change',e=>{BD.play.cat=e.target.value;persistBoard
 let raf=null,last=0;
 function play(){const pb=BD.play;if(pb.frames.length<2)return toast('Adiciona passos para animar');BD.playing=true;BD.t=BD.fi>=pb.frames.length-1?0:BD.fi;last=performance.now();renderFrames();
   const hold=.35;let acc=0;
-  const step=now=>{const dt=Math.min(.05,(now-last)/1000)*(BD.speed||1);last=now;
-    const frac=BD.t-Math.floor(BD.t);if(frac===0&&acc<hold){acc+=dt}else{acc=0;BD.t=Math.min(pb.frames.length-1,BD.t+dt/1.25);if(Math.abs(BD.t-Math.round(BD.t))<.012)BD.t=Math.round(BD.t)}
+  /* funciona a qualquer taxa de atualização do ecrã (60, 120, 144 Hz…): só "aterra" num passo quando o atravessa */
+  const step=now=>{const dt=Math.max(0,Math.min(.05,(now-last)/1000))*(BD.speed||1);last=now;
+    const frac=BD.t-Math.floor(BD.t);if(frac===0&&acc<hold){acc+=dt}else{acc=0;const prev=BD.t;let nt=Math.min(pb.frames.length-1,prev+dt/1.25);if(Math.floor(nt)>Math.floor(prev))nt=Math.floor(nt);BD.t=nt}
     if(BD.t>=pb.frames.length-1&&acc>=hold){BD.fi=pb.frames.length-1;stop();return}
     drawDyn();raf=requestAnimationFrame(step)};
   raf=requestAnimationFrame(step)}
