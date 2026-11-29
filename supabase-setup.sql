@@ -76,7 +76,14 @@ grant execute on function public.my_role() to authenticated;
 grant execute on function public.entrar() to authenticated;
 grant execute on function public.has_admin() to anon, authenticated;
 
--- 4) Regras de acesso
+-- 4) Permissões das tabelas (alguns projetos Supabase não as dão sozinhos)
+--    e regras de acesso, que decidem o que cada papel pode fazer
+grant usage on schema public to anon, authenticated;
+revoke all on public.docs, public.members, public.invites from anon;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select, update, delete on public.members to authenticated;
+grant select, insert, update, delete on public.invites to authenticated;
+
 alter table public.docs enable row level security;
 alter table public.members enable row level security;
 alter table public.invites enable row level security;
