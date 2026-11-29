@@ -17,13 +17,14 @@ Fica com o ícone do Rebordões e abre em ecrã inteiro, sem barras do navegador
 3. No Supabase, em *Authentication → URL Configuration*, põe em **Site URL** o endereço da app (`https://twixziris.github.io/rebordoes/`), para os links dos emails abrirem a app.
 4. Em *Authentication → Sign In / Providers → Email*, desliga **Confirm email** (assim as contas que crias funcionam logo, sem emails de confirmação).
 5. **GitHub Pages:** no repositório, *Settings → Pages → Deploy from a branch → main / (root) → Save*.
-6. Abre a app e carrega em **Primeira vez? Criar a conta de administrador**. A primeira conta criada fica administrador.
+6. Em *Authentication → Auth Hooks*, adiciona um **Before User Created hook** do tipo Postgres com a função `hook_so_convidados` (assim só se criam contas que o administrador adicionou).
+7. Abre a app e carrega em **Primeira vez? Criar a conta de administrador**. A primeira conta criada fica administrador.
 
 O plantel, os jogos, a agenda e as fotos das jogadoras estão só na base de dados (não no GitHub), por isso só quem tem conta os vê.
 
 ## Contas e papéis
 
-- **Administrador:** vê e altera tudo e gere as contas (botão com o teu nome no topo → *Gerir contas*).
+- **Administrador (só um):** vê e altera tudo e é o único que cria e gere contas (botão com o teu nome no topo → *Gerir contas*).
 - **Equipa técnica:** vê e altera.
 - **Jogadora:** só vê.
 

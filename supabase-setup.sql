@@ -122,3 +122,19 @@ create policy "membros apagar" on public.members for delete to authenticated
 drop policy if exists "convites admin" on public.invites;
 create policy "convites admin" on public.invites for all to authenticated
   using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
+
+-- 5) Só se pode criar conta com um email que o administrador adicionou em "Gerir contas"
+--    (exceto a primeira conta, que fica administrador).
+--    Depois de correr, ligar em Authentication -> Auth Hooks -> Before User Created -> hook_so_convidados.
+create or replace function public.hook_so_convidados(event jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare em text := lower(event->'user'->>'email');
+begin
+  if not exists (select 1 from public.members where role = 'admin') then return '{}'::jsonb; end if;
+  if exists (select 1 from public.invites where email = em) then return '{}'::jsonb; end if;
+  return jsonb_build_object('error', jsonb_build_object('message', 'Só o administrador pode criar contas.', 'http_code', 403));
+end $$;
+do $$ begin
+  grant execute on function public.hook_so_convidados(jsonb) to supabase_auth_admin;
+exception when undefined_object then null; end $$;
+revoke execute on function public.hook_so_convidados(jsonb) from authenticated, anon, public;
