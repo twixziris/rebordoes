@@ -257,6 +257,9 @@ svg text{font-family:"Barlow Condensed",sans-serif;font-weight:700}
 .toast.on{transform:translateX(-50%) translateY(0);visibility:visible}
 @media(max-width:980px){.hero,.gwrap,.grid3,.pinfo2{grid-template-columns:minmax(0,1fr)}.tac{grid-template-columns:minmax(0,1fr)}.lib{position:static;max-height:300px}}
 @media(max-width:600px){.status{font-size:11px;padding:4px 9px;max-width:42vw;overflow:hidden;text-overflow:ellipsis}.topin{padding:12px 14px}.crest{width:46px;height:52px}.fg{grid-template-columns:minmax(0,1fr)}.ev{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.squad{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ph .pname{font-size:17px}.ph .pnum{font-size:36px}.badge{width:64px;height:64px;font-size:18px}.badge.crestb{width:60px;height:68px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:12px}.stack td.pl{display:flex;padding-inline-start:0}.stack td.pl::before{display:none}}
+.credit{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:401;pointer-events:none;font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.55);background:rgba(6,16,48,.55);border:1px solid rgba(255,255,255,.08);padding:4px 9px;border-radius:999px;backdrop-filter:blur(6px)}
+.credit b{color:rgba(255,255,255,.85);font-weight:800}
+@media print{.credit{display:none}}
 @media(prefers-reduced-motion:reduce){.pc{transition:none}.toast{transition:none}}
 /* contas e login */
 input[type=email],input[type=password]{width:100%;min-height:44px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#0a1a45;font-size:16px;color:var(--ink)}
@@ -390,6 +393,7 @@ body.ro #crestBtn{pointer-events:none}
 <div id="login" role="dialog" aria-modal="true" aria-label="Entrar"><div class="lgbox"></div></div>
 <div id="tip" role="tooltip"></div>
 <div id="picker" role="dialog" aria-label="Escolher jogadora"></div>
+<div class="credit">Feito por <b>Fábio Bastos</b></div>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="bulkIn" accept="image/*" multiple hidden>
 
