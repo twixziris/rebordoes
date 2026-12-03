@@ -443,7 +443,7 @@ $('#bulkPh').addEventListener('click',()=>$('#bulkIn').click());
 $('#bulkIn').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   toast('A preparar '+files.length+' fotos…');
   const items=[];for(const f of files.slice(0,40)){try{const src=await readImg(f,400,500,'cover');const fn=norm(f.name);
-    const m=S.players.filter(p=>fn.includes(norm(p.name))).sort((a,b)=>b.name.length-a.name.length)[0];items.push({src,name:f.name,pid:m?m.id:''})}catch(x){}}
+    const m=SP().filter(p=>fn.includes(norm(p.name))).sort((a,b)=>b.name.length-a.name.length)[0];items.push({src,name:f.name,pid:m?m.id:''})}catch(x){}}
   const opts=pid=>'<option value="">— não atribuir —</option>'+SP().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.name)}${ph(p.id)?' (já tem foto)':''}</option>`).join('');
   openM(`<h3>Atribuir fotos</h3><p class="muted" style="margin-top:-6px">Quando o nome do ficheiro tem o nome da jogadora, a foto já vem atribuída. Confirma ou escolhe a jogadora em cada foto.</p>
   <div class="squad" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">${items.map((it,i)=>`<div class="pc" style="cursor:default"><div class="ph"><img src="${it.src}" alt=""></div><div class="pinfo"><span class="muted" style="font-size:11px;overflow-wrap:anywhere">${esc(it.name)}</span><select data-i="${i}">${opts(it.pid)}</select></div></div>`).join('')}</div>
