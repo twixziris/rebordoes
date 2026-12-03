@@ -477,10 +477,12 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Posição<select id="mPos"><option value="">Por definir</option>${POS.map(o=>`<option ${o===p.pos?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
-  <div class="f w">Braçadeira<div id="mCap" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">${S.seasons.map(x=>`<label class="f" style="min-width:150px">${seaLabel(x.id)}<select data-sea="${x.id}"><option value="">—</option><option value="C" ${capOf(p,x.id)==='C'?'selected':''}>Capitã</option><option value="SC" ${capOf(p,x.id)==='SC'?'selected':''}>Subcapitã</option></select></label>`).join('')}</div></div>
+  <div style="display:flex;gap:18px;margin-top:22px"><label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mCap" ${capOf(p)==='C'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
+  <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mSub" ${capOf(p)==='SC'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Subcapitã</label></div>
   <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${seaLabel(x.id)}</label>`).join('')}</div></div>
   <label class="f w">Notas do treinador<textarea id="mNotes">${esc(p.notes)}</textarea></label></div>
   <div class="mact"><button class="btn red" id="mSave">Guardar</button><button class="btn ghost" id="mCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="mDel">Apagar jogadora</button>':''}</div>`);
+  $('#mCap').onchange=()=>{if($('#mCap').checked)$('#mSub').checked=false};$('#mSub').onchange=()=>{if($('#mSub').checked)$('#mCap').checked=false};
   $('#mPhBtn').onclick=()=>$('#photoIn').click();
   if($('#mPhDel'))$('#mPhDel').onclick=()=>{pendingPhoto=null;$('#mPh').innerHTML=`<span class="ini" style="font-size:44px">${esc(ini(p.name))}</span>`};
   $('#photoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;readImg(f,400,500,'cover').then(src=>{pendingPhoto=src;$('#mPh').innerHTML=`<img src="${src}" alt="">`});e.target.value=''};
@@ -489,9 +491,9 @@ function playerModal(id){$('#md').onclick=null;
   const savePlayer=()=>{const name=$('#mName').value.trim();if(!name){$('#mName').focus();toast('Escreve o nome da jogadora.');return}
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
     Object.assign(p,{sea,name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
-    const cs={};$$('#mCap select').forEach(sl=>{if(sl.value)cs[sl.dataset.sea]=sl.value});p.capS=cs;
-    /* só uma capitã e uma subcapitã por época */
-    for(const k in cs)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===cs[k])delete o.capS[k]});
+    /* capitã / subcapitã valem para a época escolhida no topo; só uma de cada por época */
+    const k=selSea(),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
+    if(c)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===c)delete o.capS[k]});
     if(!id)S.players.push(p);
     if(pendingPhoto!==undefined)savePhoto(p.id,pendingPhoto);
     save(true);closeM();renderAll();toast(db?'Ficha guardada':'Ficha guardada só neste aparelho')};
