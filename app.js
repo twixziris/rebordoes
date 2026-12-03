@@ -1555,7 +1555,7 @@ function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g)return;$('#m
     <div class="spons">${SPON.map((s,i)=>`<div class="spon"><div class="sponi">${PH[s]?`<img src="${esc(PH[s])}" alt="">`:`<span class="muted">Patrocinador ${i+1}</span>`}</div><label class="btn sm">Escolher<input type="file" accept="image/*" data-spon="${s}" hidden></label>${PH[s]?`<button class="btn sm ghost" data-sponx="${s}">Tirar</button>`:''}</div>`).join('')}</div>
     <div class="h3" style="margin-top:14px">Foto recortada da atleta</div>
     <p class="muted" style="margin-top:0">No cartaz fica melhor uma foto sem fundo (PNG). Sem ela, a app usa a foto da ficha.</p>
-    <div class="mact" style="margin-top:6px"><label class="btn sm">Escolher recorte desta atleta<input type="file" accept="image/png,image/webp" id="pkCut" hidden></label><button class="btn sm ghost" id="pkCutX" ${PH[cutKey(pid)]?'':'hidden'}>Tirar recorte</button><label class="btn sm ghost">Importar ficheiro de recortes<input type="file" accept=".json,application/json" id="pkImp" hidden></label></div></details>`:''}`,true);
+    <div class="mact" style="margin-top:6px"><label class="btn sm">Escolher recorte desta atleta<input type="file" accept="image/png,image/webp" id="pkCut" hidden></label><button class="btn sm ghost" id="pkCutX" ${PH[cutKey(pid)]?'':'hidden'}>Tirar recorte</button><label class="btn sm ghost">Importar ficheiro de recortes e logos<input type="file" accept=".json,application/json" id="pkImp" hidden></label></div></details>`:''}`,true);
   const c=$('#pkC');
   async function draw(){const my=++busy;const off=document.createElement('canvas');off.width=1080;off.height=1350;const x=off.getContext('2d');await postFonts();try{await document.fonts.load('900 60px Montserrat')}catch(e){}
     if(k==='res')await drawResultPost(x,g,pid,bgImg);else await drawGamePoster(x,g,pid);cap=posterCaption(g,k);if(my!==busy)return;c.getContext('2d').drawImage(off,0,0)}
@@ -1577,7 +1577,8 @@ function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g)return;$('#m
     if(!d||d.kind!=='fcr-recortes'||!Array.isArray(d.fotos))return toast('Este ficheiro não é um ficheiro de recortes.');let n=0;
     d.fotos.forEach(o=>{if(!o||typeof o.src!=='string'||!/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(o.src)||o.src.length>1400000)return;const t=norm(o.nome);
       const p=(typeof o.id==='string'&&o.id&&pl(o.id))||S.players.find(p=>!isStaff(p)&&inPlantel(p,CURSEA)&&(norm(nm1(p))===t||norm(p.name)===t))||S.players.find(p=>!isStaff(p)&&(norm(nm1(p))===t||norm(p.name)===t))||S.players.find(p=>!isStaff(p)&&norm(p.name).split(/\s+/).includes(t));if(p){savePhoto(cutKey(p.id),o.src);n++}});
-    toast(n+(n===1?' recorte importado':' recortes importados'));posterModal(gid)};fr.readAsText(f)};
+    let m=0;(Array.isArray(d.patrocinadores)?d.patrocinadores:[]).forEach(o=>{if(o&&SPON.includes(o.k)&&typeof o.src==='string'&&/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src)&&o.src.length<800000){savePhoto(o.k,o.src);m++}});
+    toast(n+(n===1?' recorte':' recortes')+(m?` e ${m} ${m===1?'logo':'logos'} de patrocinadores`:'')+' importados');posterModal(gid)};fr.readAsText(f)};
   draw()}
 
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';
