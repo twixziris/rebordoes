@@ -300,6 +300,7 @@ function normalize(d){
   o.seasons=(Array.isArray(o.seasons)?o.seasons:[]).filter(x=>x&&/^\d{4}$/.test(String(x.id))).map(x=>({id:String(x.id),comp:String(x.comp||'').slice(0,60)}));
   [['2526',''],['2627','ACFAST 26/27']].forEach(([id,comp])=>{if(!o.seasons.some(x=>x.id===id))o.seasons.push({id,comp})});
   o.seasons.sort((a,b)=>b.id.localeCompare(a.id));
+  o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>/^\d{4}$/.test(x));if(!p.sea.length)p.sea=['2627']});
   o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[]});
   return o;
 }
@@ -332,7 +333,7 @@ const DIA=['dom','seg','ter','qua','qui','sex','sáb'];
 const DIAL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
 function pd(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
 function fmtLong(g){const d=pd(g.date);if(!d)return 'Data por confirmar';return DIAL[d.getDay()]+', '+d.getDate()+' de '+MESL[d.getMonth()]+(g.time?' · '+g.time:'')}
-const upcoming=()=>S.games.filter(g=>g.status!=='done'&&g.date&&g.date>=TODAY).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+const upcoming=()=>S.games.filter(g=>g.status!=='done'&&g.date&&g.date>=TODAY&&inSel(g)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const doneGames=()=>S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(a.date||'0000').localeCompare(b.date||'0000'));
 const resL=g=>g.gf>g.ga?'V':g.gf<g.ga?'D':'E';
 const RESW={V:'Vitória',E:'Empate',D:'Derrota'};
@@ -346,6 +347,7 @@ function selSea(){if(!S.seasons.some(x=>x.id===SEL))SEL=S.seasons.some(x=>x.id==
 const seaObj=id=>S.seasons.find(x=>x.id===id)||{id,comp:''};
 const seaComp=id=>seaObj(id).comp||('Época '+seaLabel(id));
 const inSel=g=>(g.date?seasonOf(g.date):CURSEA)===selSea();
+const SP=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
   sel.title='Época: '+seaLabel(cur)}
@@ -399,6 +401,7 @@ function renderHome(){
     <div class="vs"><div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div><span class="x">VS</span><div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div></div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
     <div class="count" id="countdown"></div></div>`}
+  else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">Época ${seaLabel(selSea())}</span><h2 style="margin-top:18px">Época terminada</h2><p class="muted">Estás a ver os dados da época ${seaLabel(selSea())}. Muda de época no topo.</p></div>`;
   else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
@@ -406,8 +409,8 @@ function renderHome(){
   h+=`<div class="card"><div class="h3">Época ${seaLabel(selSea())}${selSea()===CURSEA?' até agora':''}</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
     <div class="form"><span class="muted" style="font-size:12.5px;font-weight:700;margin-right:4px">Forma</span>${dg.slice(-5).map(g=>`<span class="tag ${resL(g)}">${resL(g)}</span>`).join('')||'<span class="muted">—</span>'}</div></div>`;
   h+='</div></div>';
-  const top=S.players.map(p=>({p,s:P[p.id]})).filter(x=>x.s.g>0).sort((a,b)=>b.s.g-a.s.g).slice(0,5);
-  const ups=[...upcoming().map(g=>({k:'g',d:g.date+(g.time||''),g})),...S.agenda.filter(e=>e.date>=TODAY).map(e=>({k:'e',d:e.date+(e.time||''),e}))].sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
+  const top=SP().map(p=>({p,s:P[p.id]})).filter(x=>x.s.g>0).sort((a,b)=>b.s.g-a.s.g).slice(0,5);
+  const ups=[...upcoming().map(g=>({k:'g',d:g.date+(g.time||''),g})),...S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===selSea()).map(e=>({k:'e',d:e.date+(e.time||''),e}))].sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
   h+=`<div class="grid3"><div class="card"><div class="h3">Melhores marcadoras</div>${top.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span class="v">${x.s.g}</span></div>`).join('')||'<p class="muted">Ainda sem golos registados.</p>'}</div>
   <div class="card"><div class="h3">Agenda</div>${ups.map(x=>{if(x.k==='g'){const g=x.g;return `<div class="mini"><span class="av" style="background:var(--panel2)">${pd(g.date).getDate()}</span><span class="n">${ml(g.opp)}${esc(g.opp)}<br><span class="muted" style="font-size:12px;font-weight:600">Jogo · ${DIA[pd(g.date).getDay()]}, ${pd(g.date).getDate()} ${MES[pd(g.date).getMonth()]}${g.time?' · '+esc(g.time):''}</span></span></div>`}const e=x.e;return `<div class="mini"><span class="av" style="background:var(--panel2);box-shadow:inset 0 0 0 3px ${ecol(e.type)}">${pd(e.date).getDate()}</span><span class="n">${esc(e.title||e.type)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(e.type)} · ${DIA[pd(e.date).getDay()]}, ${pd(e.date).getDate()} ${MES[pd(e.date).getMonth()]}${e.time?' · '+esc(e.time):''}</span></span></div>`}).join('')||'<p class="muted">Nada marcado.</p>'}<a class="btn sm ghost" href="#jogos" style="margin-top:8px">Ver calendário</a></div>
   <div class="card"><div class="h3">Treino de hoje</div><p class="muted" style="margin-top:0">O quadro tático tem ${PRE.length} jogadas prontas a mostrar: sistemas 3-1, 4-0 e 2-2, saída de bola, defesa, 5x4 com guarda-redes avançado, bolas paradas e transições.</p><a class="btn red" href="#tatica">Abrir quadro tático</a></div></div>`;
@@ -424,7 +427,7 @@ let posF='Todas';
 function renderSquad(){
   const {P}=stats();
   $('#posFilter').innerHTML=['Todas',...POS,'Sem posição'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
-  const list=S.players.filter(p=>posF==='Todas'||(posF==='Sem posição'?!p.pos:p.pos===posF)).slice().sort((a,b)=>(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
+  const list=SP().filter(p=>posF==='Todas'||(posF==='Sem posição'?!p.pos:p.pos===posF)).slice().sort((a,b)=>(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
     <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${p.cap?'<span class="capb" title="Capitã">C</span>':''}<span class="pname">${esc(p.name)}</span></div>
     <div class="pinfo"><div class="row">${p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
@@ -469,6 +472,7 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
   <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px;margin-top:22px"><input type="checkbox" id="mCap" ${p.cap?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
+  <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${seaLabel(x.id)}</label>`).join('')}</div></div>
   <label class="f w">Notas do treinador<textarea id="mNotes">${esc(p.notes)}</textarea></label></div>
   <div class="mact"><button class="btn red" id="mSave">Guardar</button><button class="btn ghost" id="mCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="mDel">Apagar jogadora</button>':''}</div>`);
   $('#mPhBtn').onclick=()=>$('#photoIn').click();
@@ -477,7 +481,8 @@ function playerModal(id){$('#md').onclick=null;
   $('#mCancel').onclick=closeM;
   $('#mSave').onclick=()=>{try{savePlayer()}catch(err){toast('Erro ao gravar: '+err.message)}};
   const savePlayer=()=>{const name=$('#mName').value.trim();if(!name){$('#mName').focus();toast('Escreve o nome da jogadora.');return}
-    Object.assign(p,{name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),cap:$('#mCap').checked,notes:$('#mNotes').value});
+    const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
+    Object.assign(p,{sea,name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),cap:$('#mCap').checked,notes:$('#mNotes').value});
     if(p.cap)S.players.forEach(o=>{if(o.id!==p.id)o.cap=false});
     if(!id)S.players.push(p);
     if(pendingPhoto!==undefined)savePhoto(p.id,pendingPhoto);
@@ -494,24 +499,25 @@ function renderGames(){
   let h=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<span class="dn">${d}</span>`).join('');
   for(let i=0;i<42;i++){const d=new Date(y,m,1-start+i);if(i>=35&&d.getMonth()!==m&&i%7===0)break;
     const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const gs=S.games.filter(g=>g.date===k);
+    const inS=seasonOf(k)===selSea();const gs=inS?S.games.filter(g=>g.date===k):[];
     const lg=gs.map(g=>{const l=oppLogo(g.opp);return l?`<img src="${esc(l)}" alt="">`:'<span class="gdot"></span>'}).slice(0,2).join('');
     const sc=gs.length===1&&gs[0].status==='done'?`<span class="gsc">${+gs[0].gf}-${+gs[0].ga}</span>`:'';
-    const es=S.agenda.filter(e=>e.date===k);const ed=es.length?`<span class="edots">${es.slice(0,4).map(e=>`<i style="background:${ecol(e.type)}"></i>`).join('')}</span>`:'';
+    const es=inS?S.agenda.filter(e=>e.date===k):[];const ed=es.length?`<span class="edots">${es.slice(0,4).map(e=>`<i style="background:${ecol(e.type)}"></i>`).join('')}</span>`:'';
     h+=`<button class="${d.getMonth()!==m?'out ':''}${k===TODAY?'today':''}" data-d="${k}" aria-label="${d.getDate()} ${MESL[d.getMonth()]}${gs.length?', '+gs.map(g=>esc(g.opp)).join(', '):''}${es.length?', '+es.map(e=>esc(e.title||e.type)).join(', '):''}"><span class="dnum">${d.getDate()}</span>${gs.length?`<span class="lgs">${lg}</span>${sc}`:''}${ed}</button>`}
   $('#calGrid').innerHTML=h;
-  const ups=S.games.filter(g=>g.status!=='done').sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+  const ups=S.games.filter(g=>g.status!=='done'&&inSel(g)).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
   const res=S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(b.date||'0000').localeCompare(a.date||'0000'));
   const item=g=>{const d=pd(g.date);const r=g.status==='done'?resL(g):null;
     return `<button class="gi" data-id="${esc(g.id)}"><span class="dt">${d?`<b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span>`:'<b>?</b><span>data</span>'}</span>
     <span><span class="t">${mlR()}FC Rebordões vs ${ml(g.opp)}${esc(g.opp)}</span><br><span class="s">${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
     <span class="sc">${r?`${+g.gf}-${+g.ga}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
-  const evs=S.agenda.filter(e=>e.date>=TODAY).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===selSea()).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(item).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(eitem).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
-$('#calPrev').onclick=()=>{calM.m--;if(calM.m<0){calM.m=11;calM.y--}renderGames()};
-$('#calNext').onclick=()=>{calM.m++;if(calM.m>11){calM.m=0;calM.y++}renderGames()};
+const calKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0')+'-15';
+$('#calPrev').onclick=()=>{let y=calM.y,m=calM.m-1;if(m<0){m=11;y--}if(seasonOf(calKey(y,m))!==selSea())return toast('Início da época '+seaLabel(selSea()));calM={y,m};renderGames()};
+$('#calNext').onclick=()=>{let y=calM.y,m=calM.m+1;if(m>11){m=0;y++}if(seasonOf(calKey(y,m))!==selSea())return toast('Fim da época '+seaLabel(selSea()));calM={y,m};renderGames()};
 $('#calGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(b)dayModal(b.dataset.d)});
 $('#gameList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;if(b.dataset.eid)eventModal(b.dataset.eid);else gameModal(b.dataset.id)});
 $('#addEvt').onclick=()=>eventModal(null,TODAY);
@@ -591,7 +597,7 @@ let sortK='g',sortD=-1;
 function renderStats(){
   const {P,T}=stats();
   $('#teamKp').innerHTML=[[T.j,'Jogos'],[T.v,'Vitórias'],[T.e,'Empates'],[T.d,'Derrotas'],[T.gm,'Golos marcados'],[T.gs,'Golos sofridos'],[(T.gm-T.gs>0?'+':'')+(T.gm-T.gs),'Diferença'],[T.pts,'Pontos']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
-  const rows=S.players.map(p=>({p,...P[p.id]}));
+  const rows=SP().map(p=>({p,...P[p.id]}));
   const bars=(k,el)=>{const r=rows.filter(x=>x[k]>0).sort((a,b)=>b[k]-a[k]).slice(0,6);const mx=Math.max(1,...r.map(x=>x[k]));
     $(el).innerHTML=r.map(x=>`<div class="br">${avatar(x.p)}<div class="bt"><i style="width:${x[k]/mx*100}%"></i><span>${esc(x.p.name)}</span></div><span class="bv">${x[k]}</span></div>`).join('')||'<p class="muted">Sem registos.</p>'};
   bars('g','#barG');bars('a','#barA');
@@ -644,7 +650,7 @@ async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g
   postFoot(x,W,H);
   return `📊 ${p.name} na época ${seaLabel(selSea())} do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));const story=H>1500;
-  const rows=S.players.map(p=>({p,...(P[p.id]||{g:0,a:0})})).filter(r=>r.g>0).sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,story?7:5);
+  const rows=SP().map(p=>({p,...(P[p.id]||{g:0,a:0})})).filter(r=>r.g>0).sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,story?7:5);
   let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('MELHORES',60,y);x.fillStyle='#e2243a';x.fillText('MARCADORAS',60,y+(story?135:115));
   y+=story?230:185;const rh=story?172:140,mx=Math.max(1,...rows.map(r=>r.g));
   if(!rows.length){x.fillStyle='#b9c6ee';x.font=MO(700,36);x.fillText('Ainda sem golos registados.',60,y+80)}
@@ -664,12 +670,12 @@ async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await pos
   y+=gh+(story?110:46);const last=doneGames().slice(-5);
   if(last.length){x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('ÚLTIMOS JOGOS',60,y);let lx=60;
     last.forEach(g=>{const r=resL({gf:+g.gf||0,ga:+g.ga||0});rrect(x,lx,y+18,74,74,16);x.fillStyle=r==='V'?'#2fbf71':r==='E'?'#f2c14e':'#e2243a';x.fill();x.fillStyle=r==='E'?'#0a1a45':'#fff';x.font=BC(800,50);x.textAlign='center';x.fillText(r,lx+37,y+73);x.textAlign='left';lx+=88})}
-  const best=S.players.map(p=>({p,...(P[p.id]||{g:0})})).sort((a,b)=>b.g-a.g)[0];
+  const best=SP().map(p=>({p,...(P[p.id]||{g:0})})).sort((a,b)=>b.g-a.g)[0];
   if(best&&best.g>0){const bx=last.length?560:60,by=y;x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('MELHOR MARCADORA',bx,by);await avatarC(x,best.p,bx+44,by+58,40);
     const nm=String(best.p.name).toUpperCase();fitTxt(x,nm,W-bx-220,48,800,BC);x.fillStyle='#fff';x.fillText(nm,bx+102,by+60);x.font=MO(700,22);x.fillStyle='#b9c6ee';x.fillText(best.g+(best.g===1?' golo':' golos'),bx+102,by+92)}
   postFoot(x,W,H);
   return `🔴🔵 A época ${seaLabel(selSea())} do FC Rebordões${selSea()===CURSEA?' até agora':''}: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
-function postModal(){$('#md').onclick=null;const ps=S.players.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+function postModal(){$('#md').onclick=null;const ps=SP().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   let kind=ps.length?'jog':'epoca',fmt='post',pid=ps[0]&&ps[0].id,cap='',busy=0;
   openM(`<h3>Partilhar no Instagram</h3>
   <div class="fg"><label class="f">Tipo de post<select id="poKind"><option value="jog">Estatísticas de uma jogadora</option><option value="marc">Melhores marcadoras</option><option value="epoca">Resumo da época</option></select></label>
@@ -966,7 +972,7 @@ const ROLEPOS=lb=>{lb=String(lb||'').toUpperCase();if(lb==='GR')return 'Guarda-r
 function autoRoster(pb){const out={},used=new Set();const home=pb.tokens.filter(t=>t.t==='h');
   home.forEach(t=>{const v=pb.roster[t.id];if(v)used.add(v)});
   const order=[...home].sort((a,b)=>(a.gk?0:1)-(b.gk?0:1));
-  const pick=(want,gk)=>{const c=S.players.filter(p=>!used.has(p.id)&&(gk?p.pos==='Guarda-redes':p.pos!=='Guarda-redes'));
+  const pick=(want,gk)=>{const c=SP().filter(p=>!used.has(p.id)&&(gk?p.pos==='Guarda-redes':p.pos!=='Guarda-redes'));
     return c.find(p=>p.pos===want&&ph(p.id))||c.find(p=>p.pos===want)||c.find(p=>p.pos==='Universal'&&ph(p.id))||c.find(p=>ph(p.id))||c[0]};
   order.forEach(t=>{if(t.id in pb.roster)return;const p=pick(ROLEPOS(t.lb),!!t.gk);if(p){out[t.id]=p.id;used.add(p.id)}});return out}
 let AUTO={};
