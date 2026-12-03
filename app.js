@@ -5,7 +5,7 @@ const POS=['Guarda-redes','Fixo','Ala','Pivô','Universal'];
 const ETYPES={Treino:'#2fbf71',Jantar:'#f2c14e','Reunião':'#6f97ff',Outro:'#c9b3ff'};const ecol=t=>ETYPES[t]||'#c9b3ff';
 const EVT={golo:'Golo',assist:'Assistência',amarelo:'Cartão amarelo',vermelho:'Cartão vermelho'};
 /* os dados (plantel, jogos, fotos) estão só na base de dados, protegidos pelo login */
-const DEFAULT={v:1,players:[],games:[],plays:[],agenda:[]};
+const DEFAULT={v:1,players:[],games:[],plays:[],agenda:[],seasons:[]};
 
 let S=clone(DEFAULT), PH={}, LOGO=null, db=null, readOnly=false;
 /* Base de dados fora do Claude (Supabase). Preencher com o URL do projeto e a chave pública (anon). */
@@ -297,6 +297,9 @@ function normalize(d){
   const o=Object.assign(clone(DEFAULT),clone(d||{}));
   ['players','games','plays','agenda'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});
   o.plays=o.plays.map(cleanPlay).filter(Boolean);
+  o.seasons=(Array.isArray(o.seasons)?o.seasons:[]).filter(x=>x&&/^\d{4}$/.test(String(x.id))).map(x=>({id:String(x.id),comp:String(x.comp||'').slice(0,60)}));
+  [['2526',''],['2627','ACFAST 26/27']].forEach(([id,comp])=>{if(!o.seasons.some(x=>x.id===id))o.seasons.push({id,comp})});
+  o.seasons.sort((a,b)=>b.id.localeCompare(a.id));
   o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[]});
   return o;
 }
@@ -330,9 +333,34 @@ const DIAL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feir
 function pd(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
 function fmtLong(g){const d=pd(g.date);if(!d)return 'Data por confirmar';return DIAL[d.getDay()]+', '+d.getDate()+' de '+MESL[d.getMonth()]+(g.time?' · '+g.time:'')}
 const upcoming=()=>S.games.filter(g=>g.status!=='done'&&g.date&&g.date>=TODAY).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
-const doneGames=()=>S.games.filter(g=>g.status==='done').sort((a,b)=>(a.date||'0000').localeCompare(b.date||'0000'));
+const doneGames=()=>S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(a.date||'0000').localeCompare(b.date||'0000'));
 const resL=g=>g.gf>g.ga?'V':g.gf<g.ga?'D':'E';
 const RESW={V:'Vitória',E:'Empate',D:'Derrota'};
+/* ================= ÉPOCAS (1 de agosto a 31 de julho) ================= */
+const seaLabel=id=>id.slice(0,2)+'/'+id.slice(2);
+const seaStart=id=>(2000+ +id.slice(0,2))+'-08-01',seaEnd=id=>(2001+ +id.slice(0,2))+'-07-31';
+function seasonOf(date){const d=pd(date)||new Date();const y=d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;return String(y%100).padStart(2,'0')+String((y+1)%100).padStart(2,'0')}
+const CURSEA=seasonOf(TODAY);
+let SEL=(()=>{try{return localStorage.getItem('fcr-season')||''}catch(e){return ''}})();
+function selSea(){if(!S.seasons.some(x=>x.id===SEL))SEL=S.seasons.some(x=>x.id===CURSEA)?CURSEA:(S.seasons[0]||{id:CURSEA}).id;return SEL}
+const seaObj=id=>S.seasons.find(x=>x.id===id)||{id,comp:''};
+const seaComp=id=>seaObj(id).comp||('Época '+seaLabel(id));
+const inSel=g=>(g.date?seasonOf(g.date):CURSEA)===selSea();
+function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
+  sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
+  sel.title='Época: '+seaLabel(cur)}
+function goSeason(id){SEL=id;try{localStorage.setItem('fcr-season',id)}catch(e){}
+  if(id===CURSEA){const n=upcoming()[0];const d=n?pd(n.date):new Date();calM={y:d.getFullYear(),m:d.getMonth()}}
+  else{const gs=S.games.filter(g=>g.date&&seasonOf(g.date)===id).sort((a,b)=>b.date.localeCompare(a.date));const d=gs[0]?pd(gs[0].date):pd(seaStart(id));if(!gs[0])d.setMonth(8);calM={y:d.getFullYear(),m:d.getMonth()}}
+  renderAll()}
+function seasonModal(){$('#md').onclick=null;const have=new Set(S.seasons.map(x=>x.id));const opts=[];
+  const top=+(S.seasons[0]||{id:CURSEA}).id.slice(0,2)+1;for(let y=Math.max(top,+CURSEA.slice(0,2)+1);y>=15;y--){const id=String(y).padStart(2,'0')+String(y+1).padStart(2,'0');if(!have.has(id))opts.push(id)}
+  openM(`<h3>Nova época</h3><div class="fg"><label class="f">Época<select id="sId">${opts.map(id=>`<option value="${id}">${seaLabel(id)} (ago ${2000+ +id.slice(0,2)} – jul ${2001+ +id.slice(0,2)})</option>`).join('')}</select></label>
+  <label class="f">Competição (opcional)<input type="text" id="sComp" placeholder="ex.: ACFAST ${seaLabel(opts[0]||CURSEA)}"></label></div>
+  <p class="note">Os jogos, resultados e estatísticas ficam separados por época, conforme a data de cada jogo. O plantel é o mesmo para todas.</p>
+  <div class="mact"><button class="btn red" id="sSave">Criar época</button><button class="btn ghost" id="sX">Cancelar</button></div>`);
+  $('#sX').onclick=()=>{closeM();renderSeason()};
+  $('#sSave').onclick=()=>{const id=$('#sId').value;if(!id)return;S.seasons.push({id,comp:$('#sComp').value.trim().slice(0,60)});S.seasons.sort((a,b)=>b.id.localeCompare(a.id));save(true);closeM();goSeason(id);toast('Época '+seaLabel(id)+' criada')}}
 
 /* ================= ESTATÍSTICAS ================= */
 function stats(){
@@ -375,7 +403,7 @@ function renderHome(){
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
     <div class="res"><span class="score">${+last.gf} - ${+last.ga}</span><div><b>${mlR()}FC Rebordões vs ${ml(last.opp)}${esc(last.opp)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
-  h+=`<div class="card"><div class="h3">Época 26/27 até agora</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
+  h+=`<div class="card"><div class="h3">Época ${seaLabel(selSea())}${selSea()===CURSEA?' até agora':''}</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
     <div class="form"><span class="muted" style="font-size:12.5px;font-weight:700;margin-right:4px">Forma</span>${dg.slice(-5).map(g=>`<span class="tag ${resL(g)}">${resL(g)}</span>`).join('')||'<span class="muted">—</span>'}</div></div>`;
   h+='</div></div>';
   const top=S.players.map(p=>({p,s:P[p.id]})).filter(x=>x.s.g>0).sort((a,b)=>b.s.g-a.s.g).slice(0,5);
@@ -458,6 +486,7 @@ function playerModal(id){$('#md').onclick=null;
 }
 
 /* ================= JOGOS ================= */
+$('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal();return}goSeason(v)};
 let calM=(()=>{const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}})();
 function renderGames(){
   const {y,m}=calM;$('#calTitle').textContent=MESL[m]+' '+y;
@@ -472,7 +501,7 @@ function renderGames(){
     h+=`<button class="${d.getMonth()!==m?'out ':''}${k===TODAY?'today':''}" data-d="${k}" aria-label="${d.getDate()} ${MESL[d.getMonth()]}${gs.length?', '+gs.map(g=>esc(g.opp)).join(', '):''}${es.length?', '+es.map(e=>esc(e.title||e.type)).join(', '):''}"><span class="dnum">${d.getDate()}</span>${gs.length?`<span class="lgs">${lg}</span>${sc}`:''}${ed}</button>`}
   $('#calGrid').innerHTML=h;
   const ups=S.games.filter(g=>g.status!=='done').sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
-  const res=S.games.filter(g=>g.status==='done').sort((a,b)=>(b.date||'0000').localeCompare(a.date||'0000'));
+  const res=S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(b.date||'0000').localeCompare(a.date||'0000'));
   const item=g=>{const d=pd(g.date);const r=g.status==='done'?resL(g):null;
     return `<button class="gi" data-id="${esc(g.id)}"><span class="dt">${d?`<b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span>`:'<b>?</b><span>data</span>'}</span>
     <span><span class="t">${mlR()}FC Rebordões vs ${ml(g.opp)}${esc(g.opp)}</span><br><span class="s">${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
@@ -521,7 +550,7 @@ function eventModal(id,date,type){$('#md').onclick=null;
 }
 $('#addGame').onclick=()=>gameModal();
 function gameModal(id,date){$('#md').onclick=null;
-  const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
+  const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:seaObj(selSea()).comp||'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
   const g=clone(g0);const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
   const sortedP=S.players.slice().sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
@@ -530,7 +559,7 @@ function gameModal(id,date){$('#md').onclick=null;
   openM(`<h3>${id?'Editar jogo':'Novo jogo'}</h3>
   <datalist id="oppL">${opps.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
   <div class="fg"><label class="f">Adversário<input type="text" id="gOpp" list="oppL" value="${esc(g.opp)}"></label>
-  <label class="f">Competição<input type="text" id="gComp" list="compL" value="${esc(g.comp)}"><datalist id="compL"><option value="ACFAST 26/27"><option value="Torneio de Natal ACFAST"><option value="Taça"><option value="Particular"></datalist></label>
+  <label class="f">Competição<input type="text" id="gComp" list="compL" value="${esc(g.comp)}"><datalist id="compL">${[...new Set(S.seasons.map(x=>x.comp).filter(Boolean).concat('ACFAST 26/27'))].map(c=>`<option value="${esc(c)}">`).join('')}<option value="Torneio de Natal ACFAST"><option value="Taça"><option value="Particular"></datalist></label>
   <label class="f">Data<input type="date" id="gDate" value="${esc(g.date)}"></label><label class="f">Hora<input type="time" id="gTime" value="${esc(g.time)}"></label>
   <label class="f w">Local<input type="text" id="gVen" value="${esc(g.venue)}"></label>
   <label class="f">Estado<select id="gSt"><option value="sched" ${g.status!=='done'?'selected':''}>Agendado</option><option value="done" ${g.status==='done'?'selected':''}>Realizado</option></select></label>
@@ -591,7 +620,7 @@ function postBg(x,W,H){const g=x.createLinearGradient(0,0,W*.4,H);g.addColorStop
 async function postHead(x,W,title){const lg=await loadImg(LOGO||DEFLOGO);const h=118;let tx=60;
   if(lg){const w=h*lg.width/lg.height;x.drawImage(lg,60,56,w,h);tx=60+w+26}
   x.fillStyle='#fff';x.font=BC(800,62);x.textBaseline='alphabetic';x.fillText('FC REBORDÕES',tx,118);
-  x.fillStyle='#a9b8e6';x.font=MO(700,22);x.fillText('FUTSAL FEMININO · ACFAST 26/27',tx,160);
+  x.fillStyle='#a9b8e6';x.font=MO(700,22);x.fillText(('FUTSAL FEMININO · '+seaComp(selSea())).toUpperCase(),tx,160);
   if(title){x.textAlign='right';x.fillStyle='#e2243a';x.font=BC(800,30);x.fillText(title,W-60,118);x.textAlign='left'}}
 function postFoot(x,W,H){const d=new Date();x.textAlign='right';x.fillStyle='rgba(255,255,255,.7)';x.font=MO(600,20);x.fillText('Estatísticas até '+d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear(),W-56,H-50);x.textAlign='left'}
 function statBox(x,a,b,w,h,v,l,hl){rrect(x,a,b,w,h,22);x.fillStyle=hl?'#e2243a':'rgba(255,255,255,.08)';x.fill();if(!hl){x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=2;x.stroke()}
@@ -599,7 +628,7 @@ function statBox(x,a,b,w,h,v,l,hl){rrect(x,a,b,w,h,22);x.fillStyle=hl?'#e2243a':
 async function avatarC(x,p,cx,cy,r){const img=await loadImg(ph(p.id));x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.closePath();x.fillStyle='#152b66';x.fill();x.clip();
   if(img)cover(x,img,cx-r,cy-r,2*r,2*r*1.25);else{x.fillStyle='#fff';x.textAlign='center';x.font=BC(800,r);x.fillText(p.num||ini(p.name),cx,cy+r*.35);x.textAlign='left'}
   x.restore();x.beginPath();x.arc(cx,cy,r,0,7);x.strokeStyle='#fff';x.lineWidth=4;x.stroke()}
-async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g:0,a:0,am:0,vm:0};postBg(x,W,H);await postHead(x,W,'ÉPOCA 26/27');
+async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g:0,a:0,am:0,vm:0};postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));
   const story=H>1500,top=story?240:200,ph_h=story?800:560,ph_w=Math.round(ph_h*.8),px=W-ph_w-(story?60:40);
   if(p.num){x.save();x.font=BC(800,story?470:400);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,top+(story?470:400));x.restore()}
   const img=await loadImg(ph(p.id));
@@ -613,8 +642,8 @@ async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g
   const cells=[[s.j,'Jogos'],[s.g,'Golos',1],[s.a,'Assistências'],[s.j?(s.g/s.j).toFixed(2).replace('.',','):'0','Golos/jogo'],[s.am,'Amarelos'],[s.vm,'Vermelhos']];
   cells.forEach((c,i)=>statBox(x,60+(i%3)*(gw+24),gy+Math.floor(i/3)*(gh+24),gw,gh,c[0],c[1],c[2]));
   postFoot(x,W,H);
-  return `📊 ${p.name} na época 26/27 do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
-async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA 26/27');const story=H>1500;
+  return `📊 ${p.name} na época ${seaLabel(selSea())} do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));const story=H>1500;
   const rows=S.players.map(p=>({p,...(P[p.id]||{g:0,a:0})})).filter(r=>r.g>0).sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,story?7:5);
   let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('MELHORES',60,y);x.fillStyle='#e2243a';x.fillText('MARCADORAS',60,y+(story?135:115));
   y+=story?230:185;const rh=story?172:140,mx=Math.max(1,...rows.map(r=>r.g));
@@ -626,8 +655,8 @@ async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await post
     const bw=(W-560)*r.g/mx;rrect(x,300,yy+(rh-22)/2+18,Math.max(14,bw),14,7);x.fillStyle=i===0?'#fff':'#e2243a';x.fill();
     x.font=BC(800,84);x.textAlign='right';x.fillStyle='#fff';x.fillText(String(r.g),W-96,yy+(rh-22)/2+30);x.font=MO(700,17);x.fillText(r.g===1?'GOLO':'GOLOS',W-96,yy+(rh-22)/2+52);x.textAlign='left'}
   postFoot(x,W,H);
-  return `⚽ As melhores marcadoras do FC Rebordões na época 26/27:\n${rows.map((r,i)=>`${i+1}. ${r.p.name} – ${r.g}`).join('\n')}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
-async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await postHead(x,W,'ACFAST 26/27');const story=H>1500;
+  return `⚽ As melhores marcadoras do FC Rebordões na época ${seaLabel(selSea())}:\n${rows.map((r,i)=>`${i+1}. ${r.p.name} – ${r.g}`).join('\n')}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));const story=H>1500;
   let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('A NOSSA',60,y);x.fillStyle='#e2243a';x.fillText('ÉPOCA',60,y+(story?135:115));
   y+=story?230:165;const gw=(W-120-3*20)/4,gh=story?260:160;
   [[T.j,'Jogos'],[T.v,'Vitórias',1],[T.e,'Empates'],[T.d,'Derrotas']].forEach((c,i)=>statBox(x,60+i*(gw+20),y,gw,gh,c[0],c[1],c[2]));
@@ -639,7 +668,7 @@ async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await pos
   if(best&&best.g>0){const bx=last.length?560:60,by=y;x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('MELHOR MARCADORA',bx,by);await avatarC(x,best.p,bx+44,by+58,40);
     const nm=String(best.p.name).toUpperCase();fitTxt(x,nm,W-bx-220,48,800,BC);x.fillStyle='#fff';x.fillText(nm,bx+102,by+60);x.font=MO(700,22);x.fillStyle='#b9c6ee';x.fillText(best.g+(best.g===1?' golo':' golos'),bx+102,by+92)}
   postFoot(x,W,H);
-  return `🔴🔵 A época do FC Rebordões até agora: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+  return `🔴🔵 A época ${seaLabel(selSea())} do FC Rebordões${selSea()===CURSEA?' até agora':''}: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 function postModal(){$('#md').onclick=null;const ps=S.players.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   let kind=ps.length?'jog':'epoca',fmt='post',pid=ps[0]&&ps[0].id,cap='',busy=0;
   openM(`<h3>Partilhar no Instagram</h3>
@@ -1126,7 +1155,7 @@ window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 function initBoard(){let saved=null;try{saved=JSON.parse(ds().getItem('fcr-board')||'null')}catch(e){}
   const sp=saved&&saved.play?Object.assign(cleanPlay(saved.play)||{},{preset:!!saved.play.preset,cat:cStr(saved.play.cat,60)}):null;if(sp&&Array.isArray(sp.frames)&&sp.frames.length){BD.play=sp;BD.src=SAFEID.test(String(saved.src))?String(saved.src):null;BD.fi=Math.min(+saved.fi||0,sp.frames.length-1);BD.play.roster=BD.play.roster||{};renderLib();renderFrames();renderInfo();layout()}
   else loadPlay('x31base')}
-function renderAll(){renderCrest();renderHome();renderSquad();renderGames();renderStats();if(BD.play){renderLib();renderInfo();drawDyn()}}
+function renderAll(){renderCrest();renderSeason();renderHome();renderSquad();renderGames();renderStats();if(BD.play){renderLib();renderInfo();drawDyn()}}
 $('#acctBtn').addEventListener('click',()=>acctModal());
 route();boot();initDesktop();
 if(!inClaude()&&'serviceWorker' in navigator&&location.protocol==='https:'){
