@@ -1,6 +1,6 @@
 // Guarda a app para abrir mesmo sem rede. Os dados vêm sempre da base de dados quando há ligação.
-const CACHE='rebordoes-v29';
-const FILES=['./','index.html','app.js?v=29','fonts/montserrat.woff','fonts/barlow-condensed-semibold.woff','fonts/barlow-condensed-bold.woff','fonts/barlow-condensed-extrabold.woff','logos.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const CACHE='rebordoes-v30';
+const FILES=['./','index.html','app.js?v=30','fonts/montserrat.woff','fonts/barlow-condensed-semibold.woff','fonts/barlow-condensed-bold.woff','fonts/barlow-condensed-extrabold.woff','logos.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
