@@ -351,6 +351,9 @@ const inSel=g=>(g.date?seasonOf(g.date):CURSEA)===selSea();
 /* braçadeira por época: 'C' capitã, 'SC' subcapitã */
 const capOf=(p,sea)=>(p.capS||{})[sea||selSea()]||'';
 const capBadge=p=>{const c=capOf(p);return c?`<span class="capb${c==='SC'?' sub':''}" title="${c==='C'?'Capitã':'Subcapitã'}">${c}</span>`:''};
+/* primeiro e segundo nome: quem ainda não os tem separados usa a primeira palavra do nome e o resto */
+const nm1=p=>p.first!=null?p.first:String(p.name||'').trim().split(/\s+/)[0]||'';
+const nm2=p=>p.first!=null?(p.last||''):String(p.name||'').trim().split(/\s+/).slice(1).join(' ');
 const SP=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
@@ -435,7 +438,7 @@ function renderSquad(){
   $('#posFilter').innerHTML=['Todas',...POS,'Sem posição'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
   const list=SP().filter(p=>posF==='Todas'||(posF==='Sem posição'?!p.pos:p.pos===posF)).slice().sort((a,b)=>(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
-    <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(p.name)}</span></div>
+    <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(nm1(p))}${nm2(p)?`<small>${esc(nm2(p))}</small>`:''}</span></div>
     <div class="pinfo"><div class="row">${p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
     <div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div></div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
 }
@@ -472,7 +475,7 @@ function playerModal(id){$('#md').onclick=null;
   openM(`<h3>${id?'Editar jogadora':'Nova jogadora'}</h3>
   <div class="phedit" style="margin-bottom:14px"><div class="ph" id="mPh">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini" style="font-size:44px">${esc(ini(p.name))}</span>`}</div>
    <div style="display:grid;gap:8px"><button class="btn" id="mPhBtn">Escolher foto</button>${ph(p.id)?'<button class="btn ghost sm" id="mPhDel">Remover foto</button>':''}<span class="note" style="margin:0">A foto é cortada ao formato da ficha (4:5).</span></div></div>
-  <div class="fg"><label class="f">Nome<input type="text" id="mName" value="${esc(p.name)}"></label>
+  <div class="fg"><label class="f">Primeiro nome<input type="text" id="mName" value="${esc(nm1(p))}"></label><label class="f">Segundo nome<input type="text" id="mLast" value="${esc(nm2(p))}" placeholder="opcional"></label>
   <label class="f">Número<input type="number" id="mNum" min="0" max="99" value="${esc(p.num)}"></label>
   <label class="f">Posição<select id="mPos"><option value="">Por definir</option>${POS.map(o=>`<option ${o===p.pos?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
@@ -488,9 +491,9 @@ function playerModal(id){$('#md').onclick=null;
   $('#photoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;readImg(f,400,500,'cover').then(src=>{pendingPhoto=src;$('#mPh').innerHTML=`<img src="${src}" alt="">`});e.target.value=''};
   $('#mCancel').onclick=closeM;
   $('#mSave').onclick=()=>{try{savePlayer()}catch(err){toast('Erro ao gravar: '+err.message)}};
-  const savePlayer=()=>{const name=$('#mName').value.trim();if(!name){$('#mName').focus();toast('Escreve o nome da jogadora.');return}
+  const savePlayer=()=>{const first=$('#mName').value.trim(),last=$('#mLast').value.trim();const name=[first,last].filter(Boolean).join(' ');if(!first){$('#mName').focus();toast('Escreve o primeiro nome da jogadora.');return}
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
-    Object.assign(p,{sea,name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
+    Object.assign(p,{sea,name,first,last,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
     /* capitã / subcapitã valem para a época escolhida no topo; só uma de cada por época */
     const k=selSea(),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
     if(c)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===c)delete o.capS[k]});
