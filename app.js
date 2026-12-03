@@ -535,7 +535,8 @@ $('#bulkIn').addEventListener('change',async e=>{const files=[...e.target.files]
 function openM(html,keep){$('#md').innerHTML=html;$('#ov').classList.add('on');if(!keep&&isRO())roModal();const f=$('#md input,#md select');if(f)setTimeout(()=>f.focus(),30)}
 /* conta de jogadora: as janelas abrem só para ver */
 function roModal(){const md=$('#md');md.querySelectorAll('input,select,textarea').forEach(x=>x.disabled=true);
-  md.querySelectorAll('.mact .btn:not(.ghost),[data-add],[data-del],#mPhBtn,#mPhDel,#gAll').forEach(x=>x.style.display='none');
+  md.querySelectorAll('.mact .btn:not(.ghost),[data-add],[data-del],#mPhBtn,#mPhDel,#gAll,#eDel,#eDelAll,#gDel,#mDel,#gPub,#ePresAll,#ePresVou').forEach(x=>x.style.display='none');
+  md.querySelectorAll('input[type=checkbox]').forEach(x=>x.disabled=true);
   md.querySelectorAll('.mact .btn.ghost').forEach(x=>{if(/Cancelar/.test(x.textContent))x.textContent='Fechar'})}
 function closeM(){$('#ov').classList.remove('on')}
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeM()});
@@ -626,14 +627,14 @@ $('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('
 const calKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0')+'-15';
 $('#calPrev').onclick=()=>{let y=calM.y,m=calM.m-1;if(m<0){m=11;y--}if(seasonOf(calKey(y,m))!==seaBase(selSea()))return toast('Início da época '+seaLabel(selSea()));calM={y,m};renderGames()};
 $('#calNext').onclick=()=>{let y=calM.y,m=calM.m+1;if(m>11){m=0;y++}if(seasonOf(calKey(y,m))!==seaBase(selSea()))return toast('Fim da época '+seaLabel(selSea()));calM={y,m};renderGames()};
-$('#calGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(b)dayModal(b.dataset.d)});
+$('#calGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.d;if(isRO()&&!S.games.some(g=>g.date===k)&&!S.agenda.some(x=>x.date===k))return;dayModal(k)});
 $('#gameList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;if(b.dataset.eid)eventModal(b.dataset.eid);else gameModal(b.dataset.id)});
-$('#addEvt').onclick=()=>eventModal(null,TODAY);
+$('#addEvt').onclick=()=>{if(isRO())return roBlock();eventModal(null,TODAY)};
 function dayModal(k){const d=pd(k);const gs=S.games.filter(g=>g.date===k),es=S.agenda.filter(e=>e.date===k).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   openM(`<h3>${DIAL[d.getDay()]}, ${d.getDate()} de ${MESL[d.getMonth()]}</h3>
   ${gs.map(g=>`<button class="gi" data-g="${esc(g.id)}"><span class="dt"><b>${esc(g.time||'—')}</b><span>jogo</span></span><span><span class="t">${vsHTML(g)}</span><br><span class="s">${g.round?`<b style="color:#fff">${esc(g.round)}</b>${g.venue?' · ':''}`:''}${esc(g.venue||'')}</span></span><span class="sc">${g.status==='done'?scH(g,'-'):''}</span></button>`).join('')}
   ${es.map(e=>`<button class="gi" data-e="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b style="font-size:20px">${esc(e.time||'—')}</b><span>${esc(e.type)}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${esc(e.place||'')}</span></span><span></span></button>`).join('')}
-  ${!gs.length&&!es.length?'<p class="muted" style="margin-top:-4px">Nada marcado neste dia. O que queres marcar?</p>':''}
+  ${!gs.length&&!es.length?`<p class="muted" style="margin-top:-4px">${isRO()?'Nada marcado neste dia.':'Nada marcado neste dia. O que queres marcar?'}</p>`:''}
   <div class="mact"><button class="btn red" id="dGame">+ Jogo</button><button class="btn" data-t="Treino">+ Treino</button><button class="btn" data-t="Jantar">+ Jantar</button><button class="btn" data-t="Reunião">+ Reunião</button><button class="btn" data-t="Outro">+ Outro evento</button><span class="sp"></span><button class="btn ghost" id="dClose">Fechar</button></div>`);
   $('#md').onclick=e=>{const g=e.target.closest('[data-g]'),ev=e.target.closest('[data-e]'),t=e.target.closest('[data-t]');
     if(g)gameModal(g.dataset.g);else if(ev)eventModal(ev.dataset.e);else if(t)eventModal(null,k,t.dataset.t);else if(e.target.closest('#dGame'))gameModal(null,k);else if(e.target.closest('#dClose'))closeM()}}
@@ -666,7 +667,7 @@ function eventModal(id,date,type){$('#md').onclick=null;
     if(nt){const d=pd(e0.date);notify({titulo:(e0.type==='Treino'?'Treino':(e0.title||e0.type))+' cancelado',corpo:`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${e0.time?' · '+e0.time:''}`,vista:'#jogos',tag:'ev-'+e0.id})}});
   if($('#eDelAll'))$('#eDelAll').onclick=ev=>confirmBtn(ev.target,()=>{S.agenda=S.agenda.filter(x=>x.series!==e.series||x.date<e.date);save(true);closeM();renderAll();toast('Série apagada a partir deste dia')});
 }
-$('#addGame').onclick=()=>gameModal();
+$('#addGame').onclick=()=>{if(isRO())return roBlock();gameModal()};
 function gameModal(id,date){$('#md').onclick=null;
   const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:seaObj(selSea()).comp||'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
   if(!id&&isSub(selSea()))g0.sea=selSea();
