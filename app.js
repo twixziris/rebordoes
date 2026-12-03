@@ -300,6 +300,7 @@ function normalize(d){
   o.seasons=(Array.isArray(o.seasons)?o.seasons:[]).filter(x=>x&&/^\d{4}$/.test(String(x.id))).map(x=>({id:String(x.id),comp:String(x.comp||'').slice(0,60)}));
   [['2526',''],['2627','ACFAST 26/27']].forEach(([id,comp])=>{if(!o.seasons.some(x=>x.id===id))o.seasons.push({id,comp})});
   o.seasons.sort((a,b)=>b.id.localeCompare(a.id));
+  o.players.forEach(p=>{const cs={};if(p.capS&&typeof p.capS==='object')for(const k in p.capS)if(/^\d{4}$/.test(k)&&['C','SC'].includes(p.capS[k]))cs[k]=p.capS[k];if(p.cap===true&&!Object.keys(cs).length)cs['2627']='C';p.capS=cs;delete p.cap});
   o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>/^\d{4}$/.test(x));if(!p.sea.length)p.sea=['2627']});
   o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[]});
   return o;
@@ -347,6 +348,9 @@ function selSea(){if(!S.seasons.some(x=>x.id===SEL))SEL=S.seasons.some(x=>x.id==
 const seaObj=id=>S.seasons.find(x=>x.id===id)||{id,comp:''};
 const seaComp=id=>seaObj(id).comp||('Época '+seaLabel(id));
 const inSel=g=>(g.date?seasonOf(g.date):CURSEA)===selSea();
+/* braçadeira por época: 'C' capitã, 'SC' subcapitã */
+const capOf=(p,sea)=>(p.capS||{})[sea||selSea()]||'';
+const capBadge=p=>{const c=capOf(p);return c?`<span class="capb${c==='SC'?' sub':''}" title="${c==='C'?'Capitã':'Subcapitã'}">${c}</span>`:''};
 const SP=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
@@ -431,7 +435,7 @@ function renderSquad(){
   $('#posFilter').innerHTML=['Todas',...POS,'Sem posição'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
   const list=SP().filter(p=>posF==='Todas'||(posF==='Sem posição'?!p.pos:p.pos===posF)).slice().sort((a,b)=>(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
-    <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${p.cap?'<span class="capb" title="Capitã">C</span>':''}<span class="pname">${esc(p.name)}</span></div>
+    <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(p.name)}</span></div>
     <div class="pinfo"><div class="row">${p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
     <div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div></div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
 }
@@ -464,7 +468,7 @@ function confirmBtn(btn,fn){if(btn.dataset.c){fn();return}btn.dataset.c=1;const 
 
 let pendingPhoto=null;
 function playerModal(id){$('#md').onclick=null;
-  const p=id?pl(id):{id:uid('p'),name:'',num:'',pos:'',status:'',from:'',cap:false,notes:''};pendingPhoto=undefined;
+  const p=id?pl(id):{id:uid('p'),name:'',num:'',pos:'',status:'',from:'',capS:{},notes:''};pendingPhoto=undefined;
   openM(`<h3>${id?'Editar jogadora':'Nova jogadora'}</h3>
   <div class="phedit" style="margin-bottom:14px"><div class="ph" id="mPh">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini" style="font-size:44px">${esc(ini(p.name))}</span>`}</div>
    <div style="display:grid;gap:8px"><button class="btn" id="mPhBtn">Escolher foto</button>${ph(p.id)?'<button class="btn ghost sm" id="mPhDel">Remover foto</button>':''}<span class="note" style="margin:0">A foto é cortada ao formato da ficha (4:5).</span></div></div>
@@ -473,7 +477,7 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Posição<select id="mPos"><option value="">Por definir</option>${POS.map(o=>`<option ${o===p.pos?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
-  <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px;margin-top:22px"><input type="checkbox" id="mCap" ${p.cap?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
+  <div class="f w">Braçadeira<div id="mCap" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px">${S.seasons.map(x=>`<label class="f" style="min-width:150px">${seaLabel(x.id)}<select data-sea="${x.id}"><option value="">—</option><option value="C" ${capOf(p,x.id)==='C'?'selected':''}>Capitã</option><option value="SC" ${capOf(p,x.id)==='SC'?'selected':''}>Subcapitã</option></select></label>`).join('')}</div></div>
   <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${seaLabel(x.id)}</label>`).join('')}</div></div>
   <label class="f w">Notas do treinador<textarea id="mNotes">${esc(p.notes)}</textarea></label></div>
   <div class="mact"><button class="btn red" id="mSave">Guardar</button><button class="btn ghost" id="mCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="mDel">Apagar jogadora</button>':''}</div>`);
@@ -484,8 +488,10 @@ function playerModal(id){$('#md').onclick=null;
   $('#mSave').onclick=()=>{try{savePlayer()}catch(err){toast('Erro ao gravar: '+err.message)}};
   const savePlayer=()=>{const name=$('#mName').value.trim();if(!name){$('#mName').focus();toast('Escreve o nome da jogadora.');return}
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
-    Object.assign(p,{sea,name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),cap:$('#mCap').checked,notes:$('#mNotes').value});
-    if(p.cap)S.players.forEach(o=>{if(o.id!==p.id)o.cap=false});
+    Object.assign(p,{sea,name,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
+    const cs={};$$('#mCap select').forEach(sl=>{if(sl.value)cs[sl.dataset.sea]=sl.value});p.capS=cs;
+    /* só uma capitã e uma subcapitã por época */
+    for(const k in cs)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===cs[k])delete o.capS[k]});
     if(!id)S.players.push(p);
     if(pendingPhoto!==undefined)savePhoto(p.id,pendingPhoto);
     save(true);closeM();renderAll();toast(db?'Ficha guardada':'Ficha guardada só neste aparelho')};
@@ -609,7 +615,7 @@ function renderStats(){
   const cols=[['name','Jogadora'],['num','Nº'],['pos','Posição'],['j','J'],['g','Golos'],['a','Assist.'],['gj','G/J'],['am','Amarelos'],['vm','Vermelhos'],['f','Faltas']];
   rows.forEach(r=>{r.name=r.p.name;r.num=+r.p.num||0;r.pos=r.p.pos||'';r.gj=r.j?r.g/r.j:0});
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):x-y)*sortD||b.g-a.g});
-  $('#statTable').innerHTML=`<thead><tr>${cols.map(([k,l],i)=>`<th data-k="${k}" class="${i>2?'r':''}">${l}${sortK===k?(sortD<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td class="pl">${avatar(r.p)}${esc(r.p.name)}${r.p.cap?' <span class="chip gold">C</span>':''}</td><td data-l="Nº">${esc(r.p.num||'—')}</td><td data-l="Posição">${esc(r.p.pos||'—')}</td><td class="r" data-l="Jogos">${r.j}</td><td class="r" data-l="Golos">${r.g}</td><td class="r" data-l="Assist.">${r.a}</td><td class="r" data-l="G/J">${r.j?r.gj.toFixed(2).replace('.',','):'—'}</td><td class="r" data-l="Amarelos">${r.am}</td><td class="r" data-l="Vermelhos">${r.vm}</td><td class="r" data-l="Faltas">${r.f}</td></tr>`).join('')}</tbody>`;
+  $('#statTable').innerHTML=`<thead><tr>${cols.map(([k,l],i)=>`<th data-k="${k}" class="${i>2?'r':''}">${l}${sortK===k?(sortD<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td class="pl">${avatar(r.p)}${esc(r.p.name)}${capOf(r.p)?` <span class="chip gold">${capOf(r.p)}</span>`:''}</td><td data-l="Nº">${esc(r.p.num||'—')}</td><td data-l="Posição">${esc(r.p.pos||'—')}</td><td class="r" data-l="Jogos">${r.j}</td><td class="r" data-l="Golos">${r.g}</td><td class="r" data-l="Assist.">${r.a}</td><td class="r" data-l="G/J">${r.j?r.gj.toFixed(2).replace('.',','):'—'}</td><td class="r" data-l="Amarelos">${r.am}</td><td class="r" data-l="Vermelhos">${r.vm}</td><td class="r" data-l="Faltas">${r.f}</td></tr>`).join('')}</tbody>`;
   const notes=[];if(T.semM)notes.push(`${T.semM} ${T.semM===1?'golo da equipa ainda não tem':'golos da equipa ainda não têm'} marcadora registada (por exemplo, o 3-3 com o AR Areal).`);
   if(!S.games.some(g=>g.squad.length))notes.push('A coluna J (jogos) conta as convocatórias: marca as convocadas em cada jogo para a preencher.');
   $('#statNote').textContent=notes.join(' ');
@@ -650,7 +656,7 @@ async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g
   if(p.num){const nb0=story?top+470:top+400,nb=lines.length>1?Math.min(nb0,ny-ns*.9-ns*.82-14):nb0,nsz=story?470:Math.min(400,Math.max(160,(nb-top+10)/.74));
     x.save();x.font=BC(800,nsz);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,story?nb0:nb);x.restore()}
   x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=24;x.fillStyle='#fff';x.font=BC(800,ns);lines.forEach((l,i)=>x.fillText(l,60,ny-(lines.length-1-i)*ns*.9));x.restore();
-  const tags=[p.pos,p.num?'Nº '+p.num:'',p.cap?'Capitã':''].filter(Boolean);let tx=60;x.font=MO(800,24);
+  const tags=[p.pos,p.num?'Nº '+p.num:'',capOf(p)==='C'?'Capitã':capOf(p)==='SC'?'Subcapitã':''].filter(Boolean);let tx=60;x.font=MO(800,24);
   tags.forEach((t,i)=>{const tw=x.measureText(t.toUpperCase()).width+40;rrect(x,tx,ny+24,tw,50,25);x.fillStyle=i===0?'#e2243a':'rgba(255,255,255,.14)';x.fill();x.fillStyle='#fff';x.fillText(t.toUpperCase(),tx+20,ny+58);tx+=tw+12});
   const gy=ny+(story?126:108),gw=(W-120-2*24)/3,gh=story?200:140;
   const cells=[[s.j,'Jogos'],[s.g,'Golos',1],[s.a,'Assistências'],[s.j?(s.g/s.j).toFixed(2).replace('.',','):'0','Golos/jogo'],[s.am,'Amarelos'],[s.vm,'Vermelhos']];
@@ -1199,7 +1205,7 @@ function impApply(d,map,replacePh){const sea=d.season;
   const so=S.seasons.find(x=>x.id===sea);if(!so.comp&&d.comp)so.comp=d.comp;S.seasons.sort((a,b)=>b.id.localeCompare(a.id));
   const pid={};let novas=0,fotos=0;
   d.players.forEach(a=>{let p=map[a.name]&&pl(map[a.name]);
-    if(!p){p={id:uid('p'),name:a.name,num:'',pos:a.gk?'Guarda-redes':'',status:'',from:'',cap:false,notes:'',sea:[sea]};S.players.push(p);novas++}
+    if(!p){p={id:uid('p'),name:a.name,num:'',pos:a.gk?'Guarda-redes':'',status:'',from:'',capS:{},notes:'',sea:[sea]};S.players.push(p);novas++}
     if(!Array.isArray(p.sea))p.sea=[];if(!p.sea.includes(sea))p.sea.push(sea);
     if(a.gk&&!p.pos)p.pos='Guarda-redes';
     pid[a.name]=p.id;
