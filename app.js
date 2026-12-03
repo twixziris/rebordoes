@@ -473,9 +473,7 @@ setInterval(tick,30000);
 let posF='Todas';
 function renderSquad(){
   const {P}=stats();
-  const more=['Sem posição','Equipa técnica',...STAFF],mOn=more.includes(posF);
-  $('#posFilter').innerHTML=['Todas',...POS].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('')+
-    `<select id="posSel" class="fsel${mOn?' on':''}" aria-label="Mais filtros"><option value="">Mais filtros…</option><option ${posF==='Sem posição'?'selected':''}>Sem posição</option><optgroup label="Equipa técnica"><option value="Equipa técnica" ${posF==='Equipa técnica'?'selected':''}>Toda a equipa técnica</option>${STAFF.map(r=>`<option ${r===posF?'selected':''}>${r}</option>`).join('')}</optgroup></select>`;
+  $('#posFilter').innerHTML=['Todas',...POS,'Equipa técnica'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
   const list=SPall().filter(p=>posF==='Todas'||(posF==='Equipa técnica'?isStaff(p):STAFF.includes(posF)?p.role===posF:!isStaff(p)&&(posF==='Sem posição'?!p.pos:p.pos===posF))).slice().sort((a,b)=>(isStaff(a)-isStaff(b))||(isStaff(a)?STAFF.indexOf(a.role)-STAFF.indexOf(b.role):0)||(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
     <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(nm1(p))}${nm2(p)?`<small>${esc(nm2(p))}</small>`:''}</span></div>
@@ -483,7 +481,6 @@ function renderSquad(){
     ${isStaff(p)?'':`<div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div>`}</div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
 }
 $('#posFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;posF=b.dataset.p;renderSquad()});
-$('#posFilter').addEventListener('change',e=>{if(e.target.id!=='posSel')return;posF=e.target.value||'Todas';renderSquad()});
 $('#squad').addEventListener('click',e=>{if(e.target.closest('#addC'))return playerModal();const c=e.target.closest('.pc');if(c)playerModal(c.dataset.id)});
 $('#addPlayer').addEventListener('click',()=>playerModal());
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
