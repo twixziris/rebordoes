@@ -1343,7 +1343,7 @@ const VIEWS=['inicio','plantel','jogos','estatisticas','tatica'];
 /* ================= DISPONIBILIDADE · PRESENÇAS · NOTIFICAÇÕES ================= */
 /* As respostas ficam numa tabela própria (disponibilidade) para cada jogadora poder responder por si,
    sem poder mexer no resto. As regras estão no supabase-novidades.sql. */
-const VAPID_PUB='BClb79TxhklLZLUC2iffkkvzz5FiFXZYF35i3er6GRSRzsn7FFDKRUqkzQcMVck1SEhL1DvvWpCGOWGcZ9IVx2o';
+const VAPID_PUB='BBcYXRk1mH4zVaKCLV2wCknsCKbqexJIqSJ8cWo-GrdruzNXV-HlClA9TE6rJ_5fj3JSKIm9PrsdY6EkHJKSLuU';
 const DSPL={vou:'Vou',nao:'Não vou',talvez:'Talvez'},DSPI={vou:'✓',nao:'✗',talvez:'?'};
 let DISP={},DISPOK=false,ME=null,dispBusy=false;
 const isEditor=()=>!useAuth()||ROLE==='admin'||ROLE==='tecnica';
