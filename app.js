@@ -300,12 +300,12 @@ function normalize(d){
   const o=Object.assign(clone(DEFAULT),clone(d||{}));
   ['players','games','plays','agenda'].forEach(k=>{if(!Array.isArray(o[k]))o[k]=[]});
   o.plays=o.plays.map(cleanPlay).filter(Boolean);
-  o.seasons=(Array.isArray(o.seasons)?o.seasons:[]).filter(x=>x&&/^\d{4}$/.test(String(x.id))).map(x=>({id:String(x.id),comp:String(x.comp||'').slice(0,60)}));
+  o.seasons=(Array.isArray(o.seasons)?o.seasons:[]).filter(x=>x&&SEAID.test(String(x.id))).map(x=>({id:String(x.id),comp:String(x.comp||'').slice(0,60)}));
   [['2526',''],['2627','ACFAST 26/27']].forEach(([id,comp])=>{if(!o.seasons.some(x=>x.id===id))o.seasons.push({id,comp})});
   o.seasons.sort((a,b)=>b.id.localeCompare(a.id));
-  o.players.forEach(p=>{const cs={};if(p.capS&&typeof p.capS==='object')for(const k in p.capS)if(/^\d{4}$/.test(k)&&['C','SC'].includes(p.capS[k]))cs[k]=p.capS[k];if(p.cap===true&&!Object.keys(cs).length)cs['2627']='C';p.capS=cs;delete p.cap});
-  o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>/^\d{4}$/.test(x));if(!p.sea.length)p.sea=['2627']});
-  o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[]});
+  o.players.forEach(p=>{const cs={};if(p.capS&&typeof p.capS==='object')for(const k in p.capS)if(SEAID.test(k)&&['C','SC'].includes(p.capS[k]))cs[k]=p.capS[k];if(p.cap===true&&!Object.keys(cs).length)cs['2627']='C';p.capS=cs;delete p.cap});
+  o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>SEAID.test(x));if(!p.sea.length)p.sea=['2627']});
+  o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[];if(g.sea!=null&&!/^\d{4}[a-z]$/.test(String(g.sea)))delete g.sea});
   return o;
 }
 let cloudWarned=false;
@@ -342,15 +342,22 @@ const doneGames=()=>S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(
 const resL=g=>g.gf>g.ga?'V':g.gf<g.ga?'D':'E';
 const RESW={V:'Vitória',E:'Empate',D:'Derrota'};
 /* ================= ÉPOCAS (1 de agosto a 31 de julho) ================= */
-const seaLabel=id=>id.slice(0,2)+'/'+id.slice(2);
-const seaStart=id=>(2000+ +id.slice(0,2))+'-08-01',seaEnd=id=>(2001+ +id.slice(0,2))+'-07-31';
+/* uma época pode ter competições à parte (ex.: 2526t = Taça 25/26): os jogos dessas têm g.sea; os outros vão para a época da data */
+const SEAID=/^\d{4}[a-z]?$/;
+const seaLabel=id=>id.slice(0,2)+'/'+id.slice(2,4);
+const seaBase=id=>String(id).slice(0,4);
+const isSub=id=>String(id).length>4;
+const seaStart=id=>(2000+ +String(id).slice(0,2))+'-08-01',seaEnd=id=>(2001+ +id.slice(0,2))+'-07-31';
 function seasonOf(date){const d=pd(date)||new Date();const y=d.getMonth()>=7?d.getFullYear():d.getFullYear()-1;return String(y%100).padStart(2,'0')+String((y+1)%100).padStart(2,'0')}
 const CURSEA=seasonOf(TODAY);
 let SEL=(()=>{try{return localStorage.getItem('fcr-season')||''}catch(e){return ''}})();
 function selSea(){if(!S.seasons.some(x=>x.id===SEL))SEL=S.seasons.some(x=>x.id===CURSEA)?CURSEA:(S.seasons[0]||{id:CURSEA}).id;return SEL}
 const seaObj=id=>S.seasons.find(x=>x.id===id)||{id,comp:''};
 const seaComp=id=>seaObj(id).comp||('Época '+seaLabel(id));
-const inSel=g=>(g.date?seasonOf(g.date):CURSEA)===selSea();
+const gSeaOf=g=>g.sea||(g.date?seasonOf(g.date):CURSEA);
+const inSel=g=>gSeaOf(g)===selSea();
+const seaTitle=id=>isSub(id)?seaComp(id):'Época '+seaLabel(id);
+const seaIn=id=>isSub(id)?'na '+seaComp(id):'na época '+seaLabel(id);
 /* braçadeira por época: 'C' capitã, 'SC' subcapitã */
 const capOf=(p,sea)=>(p.capS||{})[sea||selSea()]||'';
 const capBadge=p=>{const c=capOf(p);return c?`<span class="capb${c==='SC'?' sub':''}" title="${c==='C'?'Capitã':'Subcapitã'}">${c}</span>`:''};
@@ -366,7 +373,7 @@ function goSeason(id){SEL=id;try{localStorage.setItem('fcr-season',id)}catch(e){
   calM=calFor(id);renderAll()}
 /* mês do calendário a mostrar numa época: o do próximo jogo (época atual) ou o do último jogo (épocas passadas) */
 function calFor(id){if(id===CURSEA){const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}}
-  const gs=S.games.filter(g=>g.date&&seasonOf(g.date)===id).sort((a,b)=>b.date.localeCompare(a.date));const d=gs[0]?pd(gs[0].date):pd(seaStart(id));if(!gs[0])d.setMonth(8);return {y:d.getFullYear(),m:d.getMonth()}}
+  const gs=S.games.filter(g=>g.date&&gSeaOf(g)===id).sort((a,b)=>b.date.localeCompare(a.date));const d=gs[0]?pd(gs[0].date):pd(seaStart(id));if(!gs[0])d.setMonth(8);return {y:d.getFullYear(),m:d.getMonth()}}
 function seasonModal(){$('#md').onclick=null;const have=new Set(S.seasons.map(x=>x.id));const opts=[];
   const top=+(S.seasons[0]||{id:CURSEA}).id.slice(0,2)+1;for(let y=Math.max(top,+CURSEA.slice(0,2)+1);y>=15;y--){const id=String(y).padStart(2,'0')+String(y+1).padStart(2,'0');if(!have.has(id))opts.push(id)}
   openM(`<h3>Nova época</h3><div class="fg"><label class="f">Época<select id="sId">${opts.map(id=>`<option value="${id}">${seaLabel(id)} (ago ${2000+ +id.slice(0,2)} – jul ${2001+ +id.slice(0,2)})</option>`).join('')}</select></label>
@@ -453,16 +460,16 @@ function renderHome(){
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
     <div class="count" id="countdown"></div></div>`}
-  else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">Época ${seaLabel(selSea())}</span><h2 style="margin-top:18px">Época terminada</h2><p class="muted">Estás a ver os dados da época ${seaLabel(selSea())}. Muda de época no topo.</p></div>`;
+  else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">${esc(seaTitle(selSea()))}</span><h2 style="margin-top:18px">${isSub(selSea())?'Competição terminada':'Época terminada'}</h2><p class="muted">Estás a ver os dados ${isSub(selSea())?'da '+esc(seaComp(selSea())):'da época '+seaLabel(selSea())}. Muda de época no topo.</p></div>`;
   else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
     <div class="res"><span class="score">${scH(last,' - ')}</span><div><b>${vsHTML(last)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
-  h+=`<div class="card"><div class="h3">Época ${seaLabel(selSea())}${selSea()===CURSEA?' até agora':''}</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
+  h+=`<div class="card"><div class="h3">${esc(seaTitle(selSea()))}${selSea()===CURSEA?' até agora':''}</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
     <div class="form"><span class="muted" style="font-size:12.5px;font-weight:700;margin-right:4px">Forma</span>${dg.slice(-5).map(g=>`<span class="tag ${resL(g)}">${resL(g)}</span>`).join('')||'<span class="muted">—</span>'}</div></div>`;
   h+='</div></div>';
   const top=SP().map(p=>({p,s:P[p.id]})).filter(x=>x.s.g>0).sort((a,b)=>b.s.g-a.s.g).slice(0,5);
-  const ups=[...upcoming().map(g=>({k:'g',d:g.date+(g.time||''),g})),...S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===selSea()).map(e=>({k:'e',d:e.date+(e.time||''),e}))].sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
+  const ups=[...upcoming().map(g=>({k:'g',d:g.date+(g.time||''),g})),...S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===seaBase(selSea())).map(e=>({k:'e',d:e.date+(e.time||''),e}))].sort((a,b)=>a.d.localeCompare(b.d)).slice(0,5);
   h+=`<div class="grid3"><div class="card"><div class="h3">Melhores marcadoras</div>${top.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span class="v">${x.s.g}</span></div>`).join('')||'<p class="muted">Ainda sem golos registados.</p>'}</div>
   <div class="card"><div class="h3">Agenda</div>${ups.map(x=>{if(x.k==='g'){const g=x.g;return `<div class="mini"><span class="av" style="background:var(--panel2)">${pd(g.date).getDate()}</span><span class="n">${ml(g.opp)}${esc(g.opp)}<br><span class="muted" style="font-size:12px;font-weight:600">Jogo · ${DIA[pd(g.date).getDay()]}, ${pd(g.date).getDate()} ${MES[pd(g.date).getMonth()]}${g.time?' · '+esc(g.time):''}</span></span></div>`}const e=x.e;return `<div class="mini"><span class="av" style="background:var(--panel2);box-shadow:inset 0 0 0 3px ${ecol(e.type)}">${pd(e.date).getDate()}</span><span class="n">${esc(e.title||e.type)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(e.type)} · ${DIA[pd(e.date).getDay()]}, ${pd(e.date).getDate()} ${MES[pd(e.date).getMonth()]}${e.time?' · '+esc(e.time):''}</span></span></div>`}).join('')||'<p class="muted">Nada marcado.</p>'}<a class="btn sm ghost" href="#jogos" style="margin-top:8px">Ver calendário</a></div>
   <div class="card"><div class="h3">Treino de hoje</div><p class="muted" style="margin-top:0">O quadro tático tem ${PRE.length} jogadas prontas a mostrar: sistemas 3-1, 4-0 e 2-2, saída de bola, defesa, 5x4 com guarda-redes avançado, bolas paradas e transições.</p><a class="btn red" href="#tatica">Abrir quadro tático</a></div></div>`;
@@ -526,7 +533,7 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
   <div style="display:flex;gap:18px;margin-top:22px"><label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mCap" ${capOf(p)==='C'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
   <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mSub" ${capOf(p)==='SC'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Subcapitã</label></div>
-  <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${seaLabel(x.id)}</label>`).join('')}</div></div>
+  <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${isSub(x.id)?esc(seaComp(x.id)):seaLabel(x.id)}</label>`).join('')}</div></div>
   <label class="f w">Notas do treinador<textarea id="mNotes">${esc(p.notes)}</textarea></label></div>
   <div class="mact"><button class="btn red" id="mSave">Guardar</button><button class="btn ghost" id="mCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="mDel">Apagar jogadora</button>':''}</div>`);
   $('#mCap').onchange=()=>{if($('#mCap').checked)$('#mSub').checked=false};$('#mSub').onchange=()=>{if($('#mSub').checked)$('#mCap').checked=false};
@@ -552,7 +559,7 @@ $('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal(
 let calM=(()=>{const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}})();
 function renderGames(){
   /* se o mês do calendário não pertence à época escolhida (ex.: ao abrir a app noutra época), salta para essa época */
-  if(seasonOf(calKey(calM.y,calM.m))!==selSea())calM=calFor(selSea());
+  if(seasonOf(calKey(calM.y,calM.m))!==seaBase(selSea()))calM=calFor(selSea());
   const {y,m}=calM;
   /* escolher mês e ano diretamente (as setas continuam a funcionar) */
   const yrs=[...new Set(S.seasons.flatMap(x=>[2000+ +x.id.slice(0,2),2001+ +x.id.slice(0,2)]))].sort();
@@ -561,7 +568,7 @@ function renderGames(){
   let h=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<span class="dn">${d}</span>`).join('');
   for(let i=0;i<42;i++){const d=new Date(y,m,1-start+i);if(i>=35&&d.getMonth()!==m&&i%7===0)break;
     const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const inS=seasonOf(k)===selSea();const gs=inS?S.games.filter(g=>g.date===k):[];
+    const inS=seasonOf(k)===seaBase(selSea());const gs=inS?S.games.filter(g=>g.date===k&&inSel(g)):[];
     const lg=gs.map(g=>{const l=oppLogo(g.opp);return l?`<img src="${esc(l)}" alt="">`:'<span class="gdot"></span>'}).slice(0,2).join('');
     const sc=gs.length===1&&gs[0].status==='done'?`<span class="gsc">${scH(gs[0],'-')}</span>`:'';
     const es=inS?S.agenda.filter(e=>e.date===k):[];const ed=es.length?`<span class="edots">${es.slice(0,4).map(e=>`<i style="background:${ecol(e.type)}"></i>`).join('')}</span>`:'';
@@ -573,16 +580,16 @@ function renderGames(){
     return `<button class="gi" data-id="${esc(g.id)}"><span class="dt">${d?`<b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span>`:'<b>?</b><span>data</span>'}</span>
     <span><span class="t">${vsHTML(g)}</span><br><span class="s">${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
     <span class="sc">${r?`${scH(g,'-')}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
-  const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===selSea()).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===seaBase(selSea())).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(item).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(eitem).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
 $('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('#calMes').value,sea=seasonOf(calKey(y,m));
   if(!S.seasons.some(x=>x.id===sea)){toast('Não há época '+seaLabel(sea)+' na app.');renderGames();return}
-  if(sea!==selSea())goSeason(sea);calM={y,m};renderAll()});
+  if(sea!==seaBase(selSea()))goSeason(sea);calM={y,m};renderAll()});
 const calKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0')+'-15';
-$('#calPrev').onclick=()=>{let y=calM.y,m=calM.m-1;if(m<0){m=11;y--}if(seasonOf(calKey(y,m))!==selSea())return toast('Início da época '+seaLabel(selSea()));calM={y,m};renderGames()};
-$('#calNext').onclick=()=>{let y=calM.y,m=calM.m+1;if(m>11){m=0;y++}if(seasonOf(calKey(y,m))!==selSea())return toast('Fim da época '+seaLabel(selSea()));calM={y,m};renderGames()};
+$('#calPrev').onclick=()=>{let y=calM.y,m=calM.m-1;if(m<0){m=11;y--}if(seasonOf(calKey(y,m))!==seaBase(selSea()))return toast('Início da época '+seaLabel(selSea()));calM={y,m};renderGames()};
+$('#calNext').onclick=()=>{let y=calM.y,m=calM.m+1;if(m>11){m=0;y++}if(seasonOf(calKey(y,m))!==seaBase(selSea()))return toast('Fim da época '+seaLabel(selSea()));calM={y,m};renderGames()};
 $('#calGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(b)dayModal(b.dataset.d)});
 $('#gameList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!b)return;if(b.dataset.eid)eventModal(b.dataset.eid);else gameModal(b.dataset.id)});
 $('#addEvt').onclick=()=>eventModal(null,TODAY);
@@ -622,8 +629,9 @@ function eventModal(id,date,type){$('#md').onclick=null;
 $('#addGame').onclick=()=>gameModal();
 function gameModal(id,date){$('#md').onclick=null;
   const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:seaObj(selSea()).comp||'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
+  if(!id&&isSub(selSea()))g0.sea=selSea();
   const g=clone(g0);const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
-  const gSea=g0.date?seasonOf(g0.date):selSea();/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
+  const gSea=g0.sea||(g0.date?seasonOf(g0.date):selSea());/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
   const sortedP=S.players.filter(p=>!isStaff(p)&&(p.sea||['2627']).includes(gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
     <select data-k="p"><option value="">— jogadora —</option>${sortedP.map(p=>`<option value="${esc(p.id)}" ${p.id===e.p?'selected':''}>${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('')}</select>
@@ -719,7 +727,7 @@ async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g
   const cells=[[s.j,'Jogos'],[s.g,'Golos',1],[s.a,'Assistências'],[s.j?(s.g/s.j).toFixed(2).replace('.',','):'0','Golos/jogo'],[s.am,'Amarelos'],[s.vm,'Vermelhos']];
   cells.forEach((c,i)=>statBox(x,60+(i%3)*(gw+24),gy+Math.floor(i/3)*(gh+24),gw,gh,c[0],c[1],c[2]));
   postFoot(x,W,H);
-  return `📊 ${p.name} na época ${seaLabel(selSea())} do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+  return `📊 ${p.name} ${seaIn(selSea())} do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));const story=H>1500;
   const rows=SP().map(p=>({p,...(P[p.id]||{g:0,a:0})})).filter(r=>r.g>0).sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,story?7:5);
   let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('MELHORES',60,y);x.fillStyle='#e2243a';x.fillText('MARCADORAS',60,y+(story?135:115));
@@ -732,7 +740,7 @@ async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await post
     const bw=(W-560)*r.g/mx;rrect(x,300,yy+(rh-22)/2+18,Math.max(14,bw),14,7);x.fillStyle=i===0?'#fff':'#e2243a';x.fill();
     x.font=BC(800,84);x.textAlign='right';x.fillStyle='#fff';x.fillText(String(r.g),W-96,yy+(rh-22)/2+30);x.font=MO(700,17);x.fillText(r.g===1?'GOLO':'GOLOS',W-96,yy+(rh-22)/2+52);x.textAlign='left'}
   postFoot(x,W,H);
-  return `⚽ As melhores marcadoras do FC Rebordões na época ${seaLabel(selSea())}:\n${rows.map((r,i)=>`${i+1}. ${r.p.name} – ${r.g}`).join('\n')}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+  return `⚽ As melhores marcadoras do FC Rebordões ${seaIn(selSea())}:\n${rows.map((r,i)=>`${i+1}. ${r.p.name} – ${r.g}`).join('\n')}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));const story=H>1500;
   let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('A NOSSA',60,y);x.fillStyle='#e2243a';x.fillText('ÉPOCA',60,y+(story?135:115));
   y+=story?230:165;const gw=(W-120-3*20)/4,gh=story?260:160;
@@ -745,7 +753,7 @@ async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await pos
   if(best&&best.g>0){const bx=last.length?560:60,by=y;x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('MELHOR MARCADORA',bx,by);await avatarC(x,best.p,bx+44,by+58,40);
     const nm=String(best.p.name).toUpperCase();fitTxt(x,nm,W-bx-220,48,800,BC);x.fillStyle='#fff';x.fillText(nm,bx+102,by+60);x.font=MO(700,22);x.fillStyle='#b9c6ee';x.fillText(best.g+(best.g===1?' golo':' golos'),bx+102,by+92)}
   postFoot(x,W,H);
-  return `🔴🔵 A época ${seaLabel(selSea())} do FC Rebordões${selSea()===CURSEA?' até agora':''}: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+  return `🔴🔵 ${isSub(selSea())?'A '+seaComp(selSea()):'A época '+seaLabel(selSea())} do FC Rebordões${selSea()===CURSEA?' até agora':''}: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 function postModal(){$('#md').onclick=null;const ps=SP().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   let kind=ps.length?'jog':'epoca',fmt='post',pid=ps[0]&&ps[0].id,cap='',busy=0;
   openM(`<h3>Partilhar no Instagram</h3>
@@ -1227,7 +1235,7 @@ const IMP_ORIGIN='https://copafacil.com';
 const IMPQ=(()=>{try{return new URLSearchParams(location.search).get('importar')==='copafacil'}catch(e){return false}})();
 const okImg=v=>typeof v==='string'&&v.length<400000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
 function cleanImport(d){if(!d||typeof d!=='object'||d.kind!=='fcr-import')return null;
-  const sea=/^\d{4}$/.test(String(d.season))?String(d.season):null;if(!sea)return null;
+  const sea=SEAID.test(String(d.season))?String(d.season):null;if(!sea)return null;
   const n0=v=>Math.max(0,Math.min(999,Math.round(+v)||0));
   const players=(Array.isArray(d.players)?d.players:[]).slice(0,60).map(p=>({name:cStr(p&&p.name,60).trim(),gk:!!(p&&p.gk),photo:p&&okImg(p.photo)?p.photo:'',st:{j:n0(p&&p.j),g:n0(p&&p.g),a:n0(p&&p.a),am:n0(p&&p.am),vm:n0(p&&p.vm),f:n0(p&&p.f)}})).filter(p=>p.name);
   const names=new Set(players.map(p=>p.name));
@@ -1269,9 +1277,10 @@ function impApply(d,map,replacePh){const sea=d.season;
     if(a.photo&&(replacePh||!ph(p.id))){savePhoto(p.id,a.photo);fotos++}});
   Object.keys(d.logos).forEach(n=>{const k=tkey(n);if(PH[k]!==d.logos[n])savePhoto(k,d.logos[n])});
   let novos=0,atual=0;
-  d.games.forEach(g=>{const ex=S.games.find(x=>x.date===g.date&&(x.src==='copafacil'||norm(x.opp)===norm(g.opp)));
+  d.games.forEach(g=>{const ex=S.games.find(x=>x.date===g.date&&gSeaOf(x)===sea&&(x.src==='copafacil'||norm(x.opp)===norm(g.opp)));
     const o={id:ex?ex.id:uid('g'),date:g.date,time:g.time,opp:g.opp,venue:g.venue,comp:(ex&&ex.comp)||so.comp||d.comp,where:g.where,status:'done',gf:g.gf,ga:g.ga,
       events:g.events.map(e=>({t:e.t,p:pid[e.p],m:''})).filter(e=>e.p),squad:g.squad.map(n=>pid[n]).filter(Boolean),src:'copafacil'};
+    if(isSub(sea))o.sea=sea;
     if(g.note)o.note=g.note;
     if(ex){Object.assign(ex,o);atual++}else{S.games.push(o);novos++}});
   save(true);closeM();goSeason(sea);renderAll();impDone();
