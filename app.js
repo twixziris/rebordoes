@@ -369,9 +369,18 @@ const plSea=id=>String(id||'').slice(0,4);
 const inPlantel=(p,sea)=>{const l=p.sea||['2627'];return l.includes(sea)||l.includes(plSea(sea))};
 const SPall=()=>S.players.filter(p=>inPlantel(p,selSea()));
 const SP=()=>SPall().filter(p=>!isStaff(p));
-function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
-  sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__ren">✎ Mudar o nome desta época…</option><option value="__new">+ Nova época…</option>');
-  sel.title='Época: '+seaLabel(cur)}
+/* seletor de épocas: cada época tem um lápis para mudar só o nome */
+const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const seaName=x=>x.comp||'Época '+seaLabel(x.id);
+function renderSeason(){const b=$('#seasonSel');if(!b)return;const cur=selSea();
+  b.textContent=seaName(seaObj(cur));b.title='Época: '+seaLabel(cur);
+  const m=$('#seaMenu');if(m&&!m.hidden)fillSeaMenu()}
+function fillSeaMenu(){const cur=selSea(),ro=isRO();
+  $('#seaMenu').innerHTML=S.seasons.map(x=>`<div class="seai${x.id===cur?' on':''}">${ro?'':`<button type="button" class="seaed" data-r="${x.id}" aria-label="Mudar o nome de ${esc(seaName(x))}" title="Mudar o nome">${PENCIL}</button>`}<button type="button" class="seapick" role="menuitem" data-s="${x.id}">${esc(seaName(x))}</button></div>`).join('')+(ro?'':'<button type="button" class="seanew" data-new>+ Nova época…</button>')}
+function closeSeaMenu(){const m=$('#seaMenu');if(m.hidden)return;m.hidden=true;$('#seasonSel').setAttribute('aria-expanded','false')}
+function openSeaMenu(){const m=$('#seaMenu'),r=$('#seasonSel').getBoundingClientRect();fillSeaMenu();
+  m.style.left=Math.max(12,Math.min(r.left,innerWidth-12-Math.max(220,m.offsetWidth||220)))+'px';m.style.top=(r.bottom+6)+'px';m.hidden=false;$('#seasonSel').setAttribute('aria-expanded','true');
+  const w=m.offsetWidth;if(r.left+w>innerWidth-12)m.style.left=Math.max(12,innerWidth-12-w)+'px'}
 function goSeason(id){SEL=id;try{localStorage.setItem('fcr-season',id)}catch(e){}
   calM=calFor(id);renderAll()}
 /* mês do calendário a mostrar numa época: o do próximo jogo (época atual) ou o do último jogo (épocas passadas) */
@@ -558,9 +567,14 @@ function playerModal(id){$('#md').onclick=null;
 }
 
 /* ================= JOGOS ================= */
-$('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal();return}if(v==='__ren'){renameSeason();return}goSeason(v)};
+$('#seasonSel').onclick=e=>{e.stopPropagation();$('#seaMenu').hidden?openSeaMenu():closeSeaMenu()};
+$('#seaMenu').onclick=e=>{e.stopPropagation();const r=e.target.closest('[data-r]'),p=e.target.closest('[data-s]');
+  if(r){closeSeaMenu();renameSeason(r.dataset.r);return}if(p){closeSeaMenu();if(p.dataset.s!==selSea())goSeason(p.dataset.s);return}
+  if(e.target.closest('[data-new]')){closeSeaMenu();seasonModal()}};
+document.addEventListener('click',closeSeaMenu);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSeaMenu()});
+window.addEventListener('resize',closeSeaMenu);window.addEventListener('scroll',closeSeaMenu,{passive:true});
 /* mudar o nome de uma época: os jogos dessa época que tinham o nome antigo como competição passam a ter o novo */
-function renameSeason(){if(isRO()){roBlock();renderSeason();return}$('#md').onclick=null;const id=selSea(),so=seaObj(id),old=so.comp;
+function renameSeason(id){if(isRO()){roBlock();return}$('#md').onclick=null;id=id||selSea();const so=seaObj(id),old=so.comp;
   openM(`<h3>Nome da época</h3><div class="fg"><label class="f w">Nome<input type="text" id="rnN" maxlength="60" value="${esc(old)}" placeholder="Época ${seaLabel(id)}"></label></div>
   <p class="note">Aparece no seletor do topo, nos jogos desta época e nas partilhas.</p>
   <div class="mact"><button class="btn red" id="rnS">Guardar</button><button class="btn ghost" id="rnX">Cancelar</button></div>`);

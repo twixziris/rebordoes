@@ -44,7 +44,17 @@ h1,h2,h3{margin:0;line-height:1.08;text-wrap:balance}
 .brand h1{font-size:clamp(22px,3.2vw,32px);font-weight:900;letter-spacing:.01em}
 .brand p{margin:2px 0 0;color:#c9d4f5;font-size:13.5px;font-weight:600}
 .seasel{appearance:none;-webkit-appearance:none;font:inherit;color:#fff;background:rgba(255,255,255,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23fff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 8px center;border:1px solid rgba(255,255,255,.22);border-radius:8px;padding:2px 24px 2px 8px;min-height:26px;margin-top:5px;font-size:13px;font-weight:700;cursor:pointer;max-width:58vw}
-.seasel option{color:#0a1a45;background:#fff}
+.seasel{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seamenu{position:fixed;z-index:200;background:#fff;color:#0a1a45;border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45);padding:5px;min-width:220px;max-width:calc(100vw - 24px)}
+.seamenu[hidden]{display:none}
+.seai{display:flex;align-items:center;gap:2px;border-radius:7px}
+.seai:hover{background:#eef2fc}.seai.on{background:#dce6ff}
+.seapick{flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;font-size:14px;font-weight:600;color:inherit;padding:9px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seai.on .seapick{font-weight:800}
+.seaed{flex:none;width:32px;height:32px;display:grid;place-items:center;background:none;border:0;border-radius:7px;color:#3a4d86;cursor:pointer}
+.seaed:hover{background:#c9d6f7;color:#0a1a45}.seaed svg{width:16px;height:16px}
+.seanew{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #e3e8f5;margin-top:4px;font:inherit;font-size:14px;font-weight:700;color:#c41b30;padding:10px;cursor:pointer;border-radius:0 0 7px 7px}
+.seanew:hover{background:#fdeef0}
 #installBtn{margin-left:auto;background:var(--red);border-color:var(--red)}
 .status{margin-left:auto;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--line);white-space:nowrap;color:#d7e0ff}
 .status.ok::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px}
@@ -298,11 +308,12 @@ body.ro #crestBtn{pointer-events:none}
 <body>
 <header class="top"><div class="topin">
   <button class="crest" id="crestBtn" title="Mudar o emblema" aria-label="Mudar o emblema do clube"></button>
-  <div class="brand"><h1>FC Rebordões</h1><p>Futsal Feminino</p><select id="seasonSel" class="seasel" aria-label="Época"><option>ACFAST 26/27</option></select></div>
+  <div class="brand"><h1>FC Rebordões</h1><p>Futsal Feminino</p><button type="button" id="seasonSel" class="seasel" aria-haspopup="true" aria-expanded="false">ACFAST 26/27</button></div>
   <button id="installBtn" hidden></button><span id="status" hidden></span>
   <button class="btn sm" id="acctBtn" hidden aria-label="A minha conta"></button>
   <input type="file" id="logoIn" accept="image/*" hidden>
 </div></header>
+<div id="seaMenu" class="seamenu" role="menu" hidden></div>
 <nav class="tabs"><div class="tabsin">
   <a href="#inicio" data-v="inicio">Início</a>
   <a href="#plantel" data-v="plantel">Plantel</a>
