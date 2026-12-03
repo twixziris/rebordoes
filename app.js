@@ -578,6 +578,95 @@ function renderStats(){
 }
 $('#statTable').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=['name','pos'].includes(k)?1:-1}renderStats()});
 
+/* ================= POSTS PARA O INSTAGRAM ================= */
+const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function postFonts(){try{await Promise.all(['900 40px Montserrat','700 40px Montserrat','600 40px Montserrat','800 40px "Barlow Condensed"','700 40px "Barlow Condensed"','600 40px "Barlow Condensed"'].map(f=>document.fonts.load(f)))}catch(e){}}
+const BC=(w,s)=>`${w} ${s}px "Barlow Condensed", Montserrat, sans-serif`, MO=(w,s)=>`${w} ${s}px Montserrat, sans-serif`;
+function fitTxt(x,t,maxW,size,w,fam){let s=size;for(;s>18;s-=2){x.font=fam(w,s);if(x.measureText(t).width<=maxW)break}return s}
+function cover(x,img,dx,dy,dw,dh){const r=Math.max(dw/img.width,dh/img.height),sw=dw/r,sh=dh/r;x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,dx,dy,dw,dh)}
+function rrect(x,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h)}
+function postBg(x,W,H){const g=x.createLinearGradient(0,0,W*.4,H);g.addColorStop(0,'#0d2a78');g.addColorStop(.55,'#0a1d55');g.addColorStop(1,'#050d2a');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.save();x.globalAlpha=.06;x.strokeStyle='#fff';x.lineWidth=26;for(let k=-H;k<W+H;k+=110){x.beginPath();x.moveTo(k,0);x.lineTo(k-H*.55,H);x.stroke()}x.restore();
+  x.save();x.fillStyle='#e2243a';x.beginPath();x.moveTo(0,H-120);x.lineTo(W*.62,H);x.lineTo(0,H);x.fill();x.fillStyle='rgba(226,36,58,.35)';x.beginPath();x.moveTo(0,H-190);x.lineTo(W*.78,H);x.lineTo(W*.66,H);x.lineTo(0,H-145);x.fill();x.restore()}
+async function postHead(x,W,title){const lg=await loadImg(LOGO||DEFLOGO);const h=118;let tx=60;
+  if(lg){const w=h*lg.width/lg.height;x.drawImage(lg,60,56,w,h);tx=60+w+26}
+  x.fillStyle='#fff';x.font=BC(800,62);x.textBaseline='alphabetic';x.fillText('FC REBORDÕES',tx,118);
+  x.fillStyle='#a9b8e6';x.font=MO(700,22);x.fillText('FUTSAL FEMININO · ACFAST 26/27',tx,160);
+  if(title){x.textAlign='right';x.fillStyle='#e2243a';x.font=BC(800,30);x.fillText(title,W-60,118);x.textAlign='left'}}
+function postFoot(x,W,H){const d=new Date();x.fillStyle='#fff';x.font=MO(700,22);x.textAlign='right';x.fillText('@fcrebordoes_futsal_feminino',W-56,H-50);
+  x.fillStyle='rgba(255,255,255,.65)';x.font=MO(600,19);x.fillText('Estatísticas até '+d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear(),W-56,H-84);x.textAlign='left'}
+function statBox(x,a,b,w,h,v,l,hl){rrect(x,a,b,w,h,22);x.fillStyle=hl?'#e2243a':'rgba(255,255,255,.08)';x.fill();if(!hl){x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=2;x.stroke()}
+  x.fillStyle='#fff';x.textAlign='center';x.font=BC(800,Math.round(h*.52));x.fillText(String(v),a+w/2,b+h*.6);fitTxt(x,l.toUpperCase(),w-28,Math.min(28,Math.round(h*.13)),700,MO);x.fillStyle=hl?'#fff':'#b9c6ee';x.fillText(l.toUpperCase(),a+w/2,b+h*.85);x.textAlign='left'}
+async function avatarC(x,p,cx,cy,r){const img=await loadImg(ph(p.id));x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.closePath();x.fillStyle='#152b66';x.fill();x.clip();
+  if(img)cover(x,img,cx-r,cy-r,2*r,2*r*1.25);else{x.fillStyle='#fff';x.textAlign='center';x.font=BC(800,r);x.fillText(p.num||ini(p.name),cx,cy+r*.35);x.textAlign='left'}
+  x.restore();x.beginPath();x.arc(cx,cy,r,0,7);x.strokeStyle='#fff';x.lineWidth=4;x.stroke()}
+async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g:0,a:0,am:0,vm:0};postBg(x,W,H);await postHead(x,W,'ÉPOCA 26/27');
+  const story=H>1500,top=story?250:200,ph_h=story?880:560,ph_w=Math.round(ph_h*.8),px=W-ph_w-40;
+  if(p.num){x.save();x.font=BC(800,story?470:400);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,top+(story?470:400));x.restore()}
+  const img=await loadImg(ph(p.id));
+  if(img){x.save();rrect(x,px,top,ph_w,ph_h,30);x.clip();cover(x,img,px,top,ph_w,ph_h);const g=x.createLinearGradient(0,top+ph_h*.55,0,top+ph_h);g.addColorStop(0,'rgba(6,16,48,0)');g.addColorStop(1,'rgba(6,16,48,.95)');x.fillStyle=g;x.fillRect(px,top,ph_w,ph_h);x.restore()}
+  else{await avatarC(x,p,px+ph_w/2,top+ph_h/2-40,ph_w*.36)}
+  const ny=top+ph_h-(story?60:40);const nm=String(p.name||'').toUpperCase();const ns=fitTxt(x,nm,W-120,story?170:150,800,BC);
+  x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=24;x.fillStyle='#fff';x.font=BC(800,ns);x.fillText(nm,60,ny);x.restore();
+  const tags=[p.pos,p.num?'Nº '+p.num:'',p.cap?'Capitã':''].filter(Boolean);let tx=60;x.font=MO(800,24);
+  tags.forEach((t,i)=>{const tw=x.measureText(t.toUpperCase()).width+40;rrect(x,tx,ny+24,tw,50,25);x.fillStyle=i===0?'#e2243a':'rgba(255,255,255,.14)';x.fill();x.fillStyle='#fff';x.fillText(t.toUpperCase(),tx+20,ny+58);tx+=tw+12});
+  const gy=ny+(story?150:108),gw=(W-120-2*24)/3,gh=story?250:140;
+  const cells=[[s.j,'Jogos'],[s.g,'Golos',1],[s.a,'Assistências'],[s.j?(s.g/s.j).toFixed(2).replace('.',','):'0','Golos/jogo'],[s.am,'Amarelos'],[s.vm,'Vermelhos']];
+  cells.forEach((c,i)=>statBox(x,60+(i%3)*(gw+24),gy+Math.floor(i/3)*(gh+24),gw,gh,c[0],c[1],c[2]));
+  postFoot(x,W,H);
+  return `📊 ${p.name} na época 26/27 do FC Rebordões: ${s.j} ${s.j===1?'jogo':'jogos'}, ${s.g} ${s.g===1?'golo':'golos'} e ${s.a} ${s.a===1?'assistência':'assistências'}. 💪🔴🔵\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+async function drawScorersPost(x,W,H){const {P}=stats();postBg(x,W,H);await postHead(x,W,'ÉPOCA 26/27');const story=H>1500;
+  const rows=S.players.map(p=>({p,...(P[p.id]||{g:0,a:0})})).filter(r=>r.g>0).sort((a,b)=>b.g-a.g||b.a-a.a).slice(0,story?7:5);
+  let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('MELHORES',60,y);x.fillStyle='#e2243a';x.fillText('MARCADORAS',60,y+(story?135:115));
+  y+=story?230:185;const rh=story?172:140,mx=Math.max(1,...rows.map(r=>r.g));
+  if(!rows.length){x.fillStyle='#b9c6ee';x.font=MO(700,36);x.fillText('Ainda sem golos registados.',60,y+80)}
+  for(let i=0;i<rows.length;i++){const r=rows[i],yy=y+i*rh;rrect(x,60,yy,W-120,rh-22,26);x.fillStyle=i===0?'rgba(226,36,58,.9)':'rgba(255,255,255,.08)';x.fill();
+    x.fillStyle='#fff';x.font=BC(800,62);x.textAlign='center';x.fillText(String(i+1),118,yy+(rh-22)/2+22);x.textAlign='left';
+    await avatarC(x,r.p,222,yy+(rh-22)/2,(rh-22)/2-12);
+    const nm=String(r.p.name).toUpperCase();fitTxt(x,nm,W-560,52,800,BC);x.fillStyle='#fff';x.fillText(nm,300,yy+(rh-22)/2-2);
+    const bw=(W-560)*r.g/mx;rrect(x,300,yy+(rh-22)/2+18,Math.max(14,bw),14,7);x.fillStyle=i===0?'#fff':'#e2243a';x.fill();
+    x.font=BC(800,84);x.textAlign='right';x.fillStyle='#fff';x.fillText(String(r.g),W-96,yy+(rh-22)/2+30);x.font=MO(700,17);x.fillText(r.g===1?'GOLO':'GOLOS',W-96,yy+(rh-22)/2+52);x.textAlign='left'}
+  postFoot(x,W,H);
+  return `⚽ As melhores marcadoras do FC Rebordões na época 26/27:\n${rows.map((r,i)=>`${i+1}. ${r.p.name} – ${r.g}`).join('\n')}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await postHead(x,W,'ACFAST 26/27');const story=H>1500;
+  let y=story?380:320;x.fillStyle='#fff';x.font=BC(800,story?150:128);x.fillText('A NOSSA',60,y);x.fillStyle='#e2243a';x.fillText('ÉPOCA',60,y+(story?135:115));
+  y+=story?230:165;const gw=(W-120-3*20)/4,gh=story?260:160;
+  [[T.j,'Jogos'],[T.v,'Vitórias',1],[T.e,'Empates'],[T.d,'Derrotas']].forEach((c,i)=>statBox(x,60+i*(gw+20),y,gw,gh,c[0],c[1],c[2]));
+  y+=gh+(story?26:20);const g3=(W-120-2*20)/3;[[T.gm,'Golos marcados'],[T.gs,'Golos sofridos'],[T.pts,'Pontos',1]].forEach((c,i)=>statBox(x,60+i*(g3+20),y,g3,gh,c[0],c[1],c[2]));
+  y+=gh+(story?110:46);const last=doneGames().slice(-5);
+  if(last.length){x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('ÚLTIMOS JOGOS',60,y);let lx=60;
+    last.forEach(g=>{const r=resL({gf:+g.gf||0,ga:+g.ga||0});rrect(x,lx,y+18,74,74,16);x.fillStyle=r==='V'?'#2fbf71':r==='E'?'#f2c14e':'#e2243a';x.fill();x.fillStyle=r==='E'?'#0a1a45':'#fff';x.font=BC(800,50);x.textAlign='center';x.fillText(r,lx+37,y+73);x.textAlign='left';lx+=88})}
+  const best=S.players.map(p=>({p,...(P[p.id]||{g:0})})).sort((a,b)=>b.g-a.g)[0];
+  if(best&&best.g>0){const bx=last.length?560:60,by=y;x.fillStyle='#b9c6ee';x.font=MO(800,22);x.fillText('MELHOR MARCADORA',bx,by);await avatarC(x,best.p,bx+44,by+58,40);
+    const nm=String(best.p.name).toUpperCase();fitTxt(x,nm,W-bx-220,48,800,BC);x.fillStyle='#fff';x.fillText(nm,bx+102,by+60);x.font=MO(700,22);x.fillStyle='#b9c6ee';x.fillText(best.g+(best.g===1?' golo':' golos'),bx+102,by+92)}
+  postFoot(x,W,H);
+  return `🔴🔵 A época do FC Rebordões até agora: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
+function postModal(){$('#md').onclick=null;const ps=S.players.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  let kind=ps.length?'jog':'epoca',fmt='post',pid=ps[0]&&ps[0].id,cap='',busy=0;
+  openM(`<h3>Criar post para o Instagram</h3>
+  <div class="fg"><label class="f">Tipo de post<select id="poKind"><option value="jog">Estatísticas de uma jogadora</option><option value="marc">Melhores marcadoras</option><option value="epoca">Resumo da época</option></select></label>
+  <label class="f">Formato<select id="poFmt"><option value="post">Publicação (4:5)</option><option value="story">Story (9:16)</option></select></label>
+  <label class="f" id="poPW">Jogadora<select id="poP">${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.num?' · '+esc(p.num):''}</option>`).join('')}</select></label></div>
+  <div style="margin-top:14px;display:flex;justify-content:center;background:rgba(0,0,0,.25);border-radius:14px;padding:12px"><canvas id="poC" style="width:auto;max-width:100%;max-height:56vh;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.4)"></canvas></div>
+  <div class="mact"><button class="btn red" id="poShare">Partilhar</button><button class="btn" id="poDl">Descarregar imagem</button><button class="btn ghost" id="poCap">Copiar legenda</button><span class="sp"></span><button class="btn ghost" id="poX">Fechar</button></div>`,true);
+  $('#poKind').value=kind;
+  const c=$('#poC');
+  async function draw(){const my=++busy;const W=1080,H=fmt==='story'?1920:1350;const off=document.createElement('canvas');off.width=W;off.height=H;const x=off.getContext('2d');
+    await postFonts();const p=pl(pid);
+    cap=kind==='jog'&&p?await drawPlayerPost(x,W,H,p):kind==='marc'?await drawScorersPost(x,W,H):await drawSeasonPost(x,W,H);
+    if(my!==busy)return;c.width=W;c.height=H;c.getContext('2d').drawImage(off,0,0)}
+  const sync=()=>{$('#poPW').style.display=kind==='jog'?'':'none';draw()};
+  $('#poKind').onchange=e=>{kind=e.target.value;sync()};$('#poFmt').onchange=e=>{fmt=e.target.value;draw()};$('#poP').onchange=e=>{pid=e.target.value;draw()};
+  const fname=()=>{const p=pl(pid);return 'rebordoes-'+(kind==='jog'&&p?norm(p.name).replace(/[^a-z0-9]+/g,'-'):kind==='marc'?'marcadoras':'epoca')+(fmt==='story'?'-story':'')+'.png'};
+  const blob=()=>new Promise(r=>c.toBlob(r,'image/png'));
+  const dl=async()=>{const b=await blob();const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fname();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagem descarregada')};
+  $('#poDl').onclick=dl;
+  $('#poShare').onclick=async()=>{const b=await blob();const f=new File([b],fname(),{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e&&e.name!=='AbortError')dl()}}else dl()};
+  $('#poCap').onclick=async()=>{try{await navigator.clipboard.writeText(cap);toast('Legenda copiada')}catch(e){toast('Não foi possível copiar')}};
+  $('#poX').onclick=closeM;sync()}
+$('#postBtn').onclick=postModal;
+
 /* ================= QUADRO TÁTICO ================= */
 const CATS=['Ataque 3-1','Ataque 4-0','Ataque 2-2','Saída de bola','Defesa','Guarda-redes avançado (5x4)','Bolas paradas','Transições','As minhas jogadas'];
 const STD=[{id:'G',t:'h',gk:1},{id:'A',t:'h'},{id:'B',t:'h'},{id:'C',t:'h'},{id:'D',t:'h'},{id:'g',t:'a',gk:1},{id:'a',t:'a'},{id:'b',t:'a'},{id:'c',t:'a'},{id:'d',t:'a'}];
