@@ -359,12 +359,15 @@ const inSel=g=>gSeaOf(g)===selSea();
 const seaTitle=id=>isSub(id)?seaComp(id):'Época '+seaLabel(id);
 const seaIn=id=>isSub(id)?'na '+seaComp(id):'na época '+seaLabel(id);
 /* braçadeira por época: 'C' capitã, 'SC' subcapitã */
-const capOf=(p,sea)=>(p.capS||{})[sea||selSea()]||'';
+const capOf=(p,sea)=>(p.capS||{})[plSea(sea||selSea())]||'';
 const capBadge=p=>{const c=capOf(p);return c?`<span class="capb${c==='SC'?' sub':''}" title="${c==='C'?'Capitã':'Subcapitã'}">${c}</span>`:''};
 /* primeiro e segundo nome: quem ainda não os tem separados usa a primeira palavra do nome e o resto */
 const nm1=p=>p.first!=null?p.first:String(p.name||'').trim().split(/\s+/)[0]||'';
 const nm2=p=>p.first!=null?(p.last||''):String(p.name||'').trim().split(/\s+/).slice(1).join(' ');
-const SPall=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
+/* o plantel de uma competição à parte (ex.: Taça 25/26, '2526t') é o plantel da época (25/26, '2526') */
+const plSea=id=>String(id||'').slice(0,4);
+const inPlantel=(p,sea)=>{const l=p.sea||['2627'];return l.includes(sea)||l.includes(plSea(sea))};
+const SPall=()=>S.players.filter(p=>inPlantel(p,selSea()));
 const SP=()=>SPall().filter(p=>!isStaff(p));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__ren">✎ Mudar o nome desta época…</option><option value="__new">+ Nova época…</option>');
@@ -533,7 +536,7 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
   <div style="display:flex;gap:18px;margin-top:22px"><label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mCap" ${capOf(p)==='C'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
   <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mSub" ${capOf(p)==='SC'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Subcapitã</label></div>
-  <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[selSea()]).includes(x.id)?'checked':''}> ${isSub(x.id)?esc(seaComp(x.id)):seaLabel(x.id)}</label>`).join('')}</div></div>
+  <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.filter(x=>!isSub(x.id)).map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[plSea(selSea())]).includes(x.id)?'checked':''}> ${isSub(x.id)?esc(seaComp(x.id)):seaLabel(x.id)}</label>`).join('')}</div></div>
   <label class="f w">Notas do treinador<textarea id="mNotes">${esc(p.notes)}</textarea></label></div>
   <div class="mact"><button class="btn red" id="mSave">Guardar</button><button class="btn ghost" id="mCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="mDel">Apagar jogadora</button>':''}</div>`);
   $('#mCap').onchange=()=>{if($('#mCap').checked)$('#mSub').checked=false};$('#mSub').onchange=()=>{if($('#mSub').checked)$('#mCap').checked=false};
@@ -546,7 +549,7 @@ function playerModal(id){$('#md').onclick=null;
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
     Object.assign(p,{sea,name,first,last,role:$('#mRole').value,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
     /* capitã / subcapitã valem para a época escolhida no topo; só uma de cada por época */
-    const k=selSea(),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
+    const k=plSea(selSea()),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
     if(c)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===c)delete o.capS[k]});
     if(!id)S.players.push(p);
     if(pendingPhoto!==undefined)savePhoto(p.id,pendingPhoto);
@@ -640,7 +643,7 @@ function gameModal(id,date){$('#md').onclick=null;
   if(!id&&isSub(selSea()))g0.sea=selSea();
   const g=clone(g0);const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
   const gSea=g0.sea||(g0.date?seasonOf(g0.date):selSea());/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
-  const sortedP=S.players.filter(p=>!isStaff(p)&&(p.sea||['2627']).includes(gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const sortedP=S.players.filter(p=>!isStaff(p)&&inPlantel(p,gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
     <select data-k="p"><option value="">— jogadora —</option>${sortedP.map(p=>`<option value="${esc(p.id)}" ${p.id===e.p?'selected':''}>${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('')}</select>
     <input type="number" data-k="m" placeholder="min" min="0" max="60" value="${esc(e.m)}"><button class="ib" data-del aria-label="Remover">×</button></div>`).join('')||'<p class="muted" style="margin:4px 0">Sem eventos registados.</p>';
