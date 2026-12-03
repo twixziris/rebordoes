@@ -444,7 +444,7 @@ $('#bulkIn').addEventListener('change',async e=>{const files=[...e.target.files]
   toast('A preparar '+files.length+' fotos…');
   const items=[];for(const f of files.slice(0,40)){try{const src=await readImg(f,400,500,'cover');const fn=norm(f.name);
     const m=S.players.filter(p=>fn.includes(norm(p.name))).sort((a,b)=>b.name.length-a.name.length)[0];items.push({src,name:f.name,pid:m?m.id:''})}catch(x){}}
-  const opts=pid=>'<option value="">— não atribuir —</option>'+S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.name)}${ph(p.id)?' (já tem foto)':''}</option>`).join('');
+  const opts=pid=>'<option value="">— não atribuir —</option>'+SP().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.name)}${ph(p.id)?' (já tem foto)':''}</option>`).join('');
   openM(`<h3>Atribuir fotos</h3><p class="muted" style="margin-top:-6px">Quando o nome do ficheiro tem o nome da jogadora, a foto já vem atribuída. Confirma ou escolhe a jogadora em cada foto.</p>
   <div class="squad" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">${items.map((it,i)=>`<div class="pc" style="cursor:default"><div class="ph"><img src="${it.src}" alt=""></div><div class="pinfo"><span class="muted" style="font-size:11px;overflow-wrap:anywhere">${esc(it.name)}</span><select data-i="${i}">${opts(it.pid)}</select></div></div>`).join('')}</div>
   <div class="mact"><button class="btn red" id="bSave">Atribuir fotos</button><button class="btn ghost" id="bCancel">Cancelar</button></div>`);
@@ -560,7 +560,8 @@ $('#addGame').onclick=()=>gameModal();
 function gameModal(id,date){$('#md').onclick=null;
   const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:seaObj(selSea()).comp||'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
   const g=clone(g0);const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
-  const sortedP=S.players.slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const gSea=g0.date?seasonOf(g0.date):selSea();/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
+  const sortedP=S.players.filter(p=>(p.sea||['2627']).includes(gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
     <select data-k="p"><option value="">— jogadora —</option>${sortedP.map(p=>`<option value="${esc(p.id)}" ${p.id===e.p?'selected':''}>${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('')}</select>
     <input type="number" data-k="m" placeholder="min" min="0" max="60" value="${esc(e.m)}"><button class="ib" data-del aria-label="Remover">×</button></div>`).join('')||'<p class="muted" style="margin:4px 0">Sem eventos registados.</p>';
@@ -1022,7 +1023,7 @@ function renderInfo(){const pb=BD.play;
   $('#ptsView').innerHTML=pb.pts.map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="muted">Escreve os pontos-chave à esquerda.</li>';
   $('#playNote').textContent=pb.preset?'Jogada de base: ao guardar, fica uma cópia tua em "As minhas jogadas", que podes alterar à vontade.':'Jogada tua: "Guardar" grava as alterações.';
   $('#delPlay').style.display=pb.preset||!pb.id?'none':'';
-  const opts='<option value="">— sem jogadora —</option>'+S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('');
+  const opts='<option value="">— sem jogadora —</option>'+SP().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('');
   $('#roster').innerHTML=pb.tokens.filter(t=>t.t==='h').map(t=>`<label class="f">${esc(t.lb||'Jogadora')}<select data-tk="${esc(t.id)}">${opts}</select></label>`).join('');
   const au=autoRoster(pb);$$('#roster select').forEach(s=>s.value=(s.dataset.tk in pb.roster)?pb.roster[s.dataset.tk]:(au[s.dataset.tk]||''));
 }
@@ -1120,7 +1121,7 @@ new ResizeObserver(()=>{if(!BD.play||BD.forceRot!==null)return;if(isRot()!==BD.r
 
 function openPicker(tk,x,y){const pk=$('#picker');const cur=(tk.id in BD.play.roster)?BD.play.roster[tk.id]:(AUTO[tk.id]||'');
   const used=new Set(BD.play.tokens.filter(t=>t.t==='h'&&t.id!==tk.id).map(t=>(t.id in BD.play.roster)?BD.play.roster[t.id]:AUTO[t.id]).filter(Boolean));
-  const list=S.players.slice().sort((a,b)=>(a.pos===ROLEPOS(tk.lb)?0:1)-(b.pos===ROLEPOS(tk.lb)?0:1)||a.name.localeCompare(b.name));
+  const list=SP().sort((a,b)=>(a.pos===ROLEPOS(tk.lb)?0:1)-(b.pos===ROLEPOS(tk.lb)?0:1)||a.name.localeCompare(b.name));
   pk.innerHTML=`<div class="pkh">Quem é esta ficha${tk.lb?' ('+esc(tk.lb)+')':''}?<button class="ib" id="pkX" aria-label="Fechar">×</button></div><div class="pkl">${list.map(p=>`<button data-p="${esc(p.id)}" class="${p.id===cur?'on':''}">${avatar(p)}<span><b>${esc(p.name)}${p.num?' #'+esc(p.num):''}</b><small>${esc(p.pos||'Sem posição')}${used.has(p.id)?' · já está no campo':''}</small></span></button>`).join('')}<button data-p="" class="${!cur?'on':''}"><span class="av" style="background:var(--panel2)">—</span><span><b>Sem jogadora</b><small>Mostra só a posição</small></span></button></div>`;
   pk.classList.add('on');const w=pk.offsetWidth,h=pk.offsetHeight;pk.style.left=Math.max(8,Math.min(window.innerWidth-w-8,x-w/2))+'px';pk.style.top=Math.max(8,Math.min(window.innerHeight-h-8,y+16))+'px';
   pk.onclick=e=>{if(e.target.closest('#pkX'))return closePicker();const b=e.target.closest('[data-p]');if(!b)return;snap();
