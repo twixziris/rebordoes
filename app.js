@@ -1430,7 +1430,7 @@ function evExtraSave(e,e0,id){if($('#ePres')){const pr=$$('#ePres input:checked'
   return {titulo:mud?nome+' alterado':nome,corpo:(mud?'Agora: ':'')+when,vista:'#jogos',tag:'ev-'+e.id}}
 /* parte extra da janela de um jogo: disponibilidade, convocatória e cartaz */
 function gameExtra(g,id){if(!id)return '';let h='<div class="gx">';
-  h+=`<button type="button" class="btn sm" id="gPk">${g.status==='done'?'Resultado e cartaz para o Instagram':'Cartaz para o Instagram'}</button>`;
+  if(hasPoster(g))h+=`<button type="button" class="btn sm" id="gPk">${g.status==='done'?'Resultado e cartaz para o Instagram':'Cartaz para o Instagram'}</button>`;
   const x=findEv(id);
   if(x&&DISPOK&&g.status!=='done'){h+=`<div class="dsum" data-dsps="${esc(id)}" style="margin-top:10px">${dispSummary(x)}</div>`;
     if(ME&&g.date>=TODAY)h+=`<div style="margin-top:8px"><span class="muted" style="font-size:13px;font-weight:700;margin-right:6px">A tua resposta</span>${dispBtns(id,ME)}</div>`;
@@ -1470,6 +1470,8 @@ async function pushBox(){const el=$('#pushBox');if(!el)return;
 /* ================= CARTAZ DE DIA DE JOGO E RESULTADO FINAL ================= */
 /* o cartaz pré-definido do clube (azul-marinho, riscas, losango, atleta recortada, patrocinadores),
    com uma atleta diferente em cada jogo da época */
+/* o cartaz pré-definido (design e patrocinadores) é só para os jogos da época 26/27 */
+const POSTER_SEAS=['2627'];const hasPoster=g=>POSTER_SEAS.includes(seaBase(gSeaOf(g)));
 const SPON=['spon1','spon2','spon3'];
 /* logos dos patrocinadores que vêm com a app (podem ser trocados ou tirados na janela do cartaz) */
 const DEFSPON={spon1:'patrocinadores/imocarisma.jpg',spon2:'patrocinadores/braseiro-das-aves.jpg',spon3:'patrocinadores/barbearia-bela.jpg'};
@@ -1478,7 +1480,7 @@ const cutKey=pid=>'cut_'+pid;
 function posterAll(g){const sea=gSeaOf(g);return S.players.filter(p=>!isStaff(p)&&inPlantel(p,sea)).sort((a,b)=>(+a.num||99)-(+b.num||99)||String(a.name).localeCompare(String(b.name)))}
 function posterPick(g){if(g.posterP&&pl(g.posterP))return g.posterP;const all=posterAll(g);if(!all.length)return null;
   const wc=all.filter(p=>PH[cutKey(p.id)]),wp=all.filter(p=>ph(p.id)),L=wc.length?wc:wp.length?wp:all;
-  const sea=gSeaOf(g);const gs=S.games.filter(x=>gSeaOf(x)===sea).sort((a,b)=>((a.date||'9999')+(a.time||'')).localeCompare((b.date||'9999')+(b.time||'')));
+  const sea=gSeaOf(g);const gs=S.games.filter(x=>gSeaOf(x)===sea&&hasPoster(x)).sort((a,b)=>((a.date||'9999')+(a.time||'')).localeCompare((b.date||'9999')+(b.time||'')));
   let i=gs.findIndex(x=>x.id===g.id);if(i<0)i=gs.length;return L[i%L.length].id}
 const shortOpp=n=>{const w=String(n||'').trim().split(/\s+/);const pre=/^(a\.?r\.?|a\.?d\.?c?\.?|c\.?d\.?|f\.?c\.?|g\.?d\.?|u\.?d\.?|s\.?c\.?|c\.?f\.?|a\.?c\.?r?\.?|ass\.?|clube|grupo|desportivo)$/i;const r=w.filter(x=>!pre.test(x));return (r.length?r:w).join(' ').toUpperCase()};
 function TX(x,t,cx,cy,font,fill,st,sc){x.font=font;x.textAlign='center';x.textBaseline='middle';if(st){x.lineJoin='round';x.lineWidth=st*2;x.strokeStyle=sc||'#0a1946';x.strokeText(t,cx,cy)}x.fillStyle=fill;x.fillText(t,cx,cy)}
@@ -1544,7 +1546,7 @@ function posterCaption(g,k){const home=away(g)?g.opp+' vs FC Rebordões':'FC Reb
 function readKeep(file,maxH,maxW){return new Promise((res,rej)=>{if(!/^image\//.test(file.type))return rej(new Error('não é imagem'));const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
   const k=Math.min(1,maxH/im.height,(maxW||9999)/im.width);const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   let out=c.toDataURL('image/webp',.9);if(!out.startsWith('data:image/webp'))out=c.toDataURL('image/png');res(out)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
-function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g)return;$('#md').onclick=null;
+function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g||!hasPoster(g))return;$('#md').onclick=null;
   let k=g.status==='done'?'res':'jogo',pid=posterPick(g),bgImg=null,cap='',busy=0;const all=posterAll(g);const ed=isEditor();
   openM(`<h3>Cartaz para o Instagram</h3>
   <div class="fg"><label class="f">Tipo<select id="pkK"><option value="jogo" ${k==='jogo'?'selected':''}>Cartaz de dia de jogo</option>${g.status==='done'?`<option value="res" selected>Resultado final</option>`:''}</select></label>
