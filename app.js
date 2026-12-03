@@ -363,9 +363,10 @@ function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSe
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
   sel.title='Época: '+seaLabel(cur)}
 function goSeason(id){SEL=id;try{localStorage.setItem('fcr-season',id)}catch(e){}
-  if(id===CURSEA){const n=upcoming()[0];const d=n?pd(n.date):new Date();calM={y:d.getFullYear(),m:d.getMonth()}}
-  else{const gs=S.games.filter(g=>g.date&&seasonOf(g.date)===id).sort((a,b)=>b.date.localeCompare(a.date));const d=gs[0]?pd(gs[0].date):pd(seaStart(id));if(!gs[0])d.setMonth(8);calM={y:d.getFullYear(),m:d.getMonth()}}
-  renderAll()}
+  calM=calFor(id);renderAll()}
+/* mês do calendário a mostrar numa época: o do próximo jogo (época atual) ou o do último jogo (épocas passadas) */
+function calFor(id){if(id===CURSEA){const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}}
+  const gs=S.games.filter(g=>g.date&&seasonOf(g.date)===id).sort((a,b)=>b.date.localeCompare(a.date));const d=gs[0]?pd(gs[0].date):pd(seaStart(id));if(!gs[0])d.setMonth(8);return {y:d.getFullYear(),m:d.getMonth()}}
 function seasonModal(){$('#md').onclick=null;const have=new Set(S.seasons.map(x=>x.id));const opts=[];
   const top=+(S.seasons[0]||{id:CURSEA}).id.slice(0,2)+1;for(let y=Math.max(top,+CURSEA.slice(0,2)+1);y>=15;y--){const id=String(y).padStart(2,'0')+String(y+1).padStart(2,'0');if(!have.has(id))opts.push(id)}
   openM(`<h3>Nova época</h3><div class="fg"><label class="f">Época<select id="sId">${opts.map(id=>`<option value="${id}">${seaLabel(id)} (ago ${2000+ +id.slice(0,2)} – jul ${2001+ +id.slice(0,2)})</option>`).join('')}</select></label>
@@ -545,6 +546,8 @@ function playerModal(id){$('#md').onclick=null;
 $('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal();return}goSeason(v)};
 let calM=(()=>{const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}})();
 function renderGames(){
+  /* se o mês do calendário não pertence à época escolhida (ex.: ao abrir a app noutra época), salta para essa época */
+  if(seasonOf(calKey(calM.y,calM.m))!==selSea())calM=calFor(selSea());
   const {y,m}=calM;$('#calTitle').textContent=MESL[m]+' '+y;
   const first=new Date(y,m,1),start=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   let h=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<span class="dn">${d}</span>`).join('');
