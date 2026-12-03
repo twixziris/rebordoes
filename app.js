@@ -2,6 +2,9 @@
 {
 /* ================= DADOS ================= */
 const POS=['Guarda-redes','Fixo','Ala','Pivô','Universal'];
+/* categorias da equipa técnica e staff: não contam nas estatísticas, convocatórias nem no quadro tático */
+const STAFF=['Treinador','Treinador adjunto','Diretor','Delegado','Massagista'];
+const isStaff=p=>STAFF.includes(p.role);
 const ETYPES={Treino:'#2fbf71',Jantar:'#f2c14e','Reunião':'#6f97ff',Outro:'#c9b3ff'};const ecol=t=>ETYPES[t]||'#c9b3ff';
 const EVT={golo:'Golo',assist:'Assistência',amarelo:'Cartão amarelo',vermelho:'Cartão vermelho',falta:'Falta'};
 /* os dados (plantel, jogos, fotos) estão só na base de dados, protegidos pelo login */
@@ -354,7 +357,8 @@ const capBadge=p=>{const c=capOf(p);return c?`<span class="capb${c==='SC'?' sub'
 /* primeiro e segundo nome: quem ainda não os tem separados usa a primeira palavra do nome e o resto */
 const nm1=p=>p.first!=null?p.first:String(p.name||'').trim().split(/\s+/)[0]||'';
 const nm2=p=>p.first!=null?(p.last||''):String(p.name||'').trim().split(/\s+/).slice(1).join(' ');
-const SP=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
+const SPall=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
+const SP=()=>SPall().filter(p=>!isStaff(p));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
   sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
   sel.title='Época: '+seaLabel(cur)}
@@ -435,12 +439,12 @@ setInterval(tick,30000);
 let posF='Todas';
 function renderSquad(){
   const {P}=stats();
-  $('#posFilter').innerHTML=['Todas',...POS,'Sem posição'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
-  const list=SP().filter(p=>posF==='Todas'||(posF==='Sem posição'?!p.pos:p.pos===posF)).slice().sort((a,b)=>(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
+  $('#posFilter').innerHTML=['Todas',...POS,'Sem posição',...STAFF].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
+  const list=SPall().filter(p=>posF==='Todas'||(STAFF.includes(posF)?p.role===posF:!isStaff(p)&&(posF==='Sem posição'?!p.pos:p.pos===posF))).slice().sort((a,b)=>(isStaff(a)-isStaff(b))||(isStaff(a)?STAFF.indexOf(a.role)-STAFF.indexOf(b.role):0)||(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
     <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(nm1(p))}${nm2(p)?`<small>${esc(nm2(p))}</small>`:''}</span></div>
-    <div class="pinfo"><div class="row">${p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
-    <div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div></div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
+    <div class="pinfo"><div class="row">${isStaff(p)?`<span class="chip gold">${esc(p.role)}</span>`:p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
+    ${isStaff(p)?'':`<div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div>`}</div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
 }
 $('#posFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;posF=b.dataset.p;renderSquad()});
 $('#squad').addEventListener('click',e=>{if(e.target.closest('#addC'))return playerModal();const c=e.target.closest('.pc');if(c)playerModal(c.dataset.id)});
@@ -477,6 +481,7 @@ function playerModal(id){$('#md').onclick=null;
    <div style="display:grid;gap:8px"><button class="btn" id="mPhBtn">Escolher foto</button>${ph(p.id)?'<button class="btn ghost sm" id="mPhDel">Remover foto</button>':''}<span class="note" style="margin:0">A foto é cortada ao formato da ficha (4:5).</span></div></div>
   <div class="fg"><label class="f">Primeiro nome<input type="text" id="mName" value="${esc(nm1(p))}"></label><label class="f">Segundo nome<input type="text" id="mLast" value="${esc(nm2(p))}" placeholder="opcional"></label>
   <label class="f">Número<input type="number" id="mNum" min="0" max="99" value="${esc(p.num)}"></label>
+  <label class="f">Categoria<select id="mRole"><option value="">Atleta</option>${STAFF.map(o=>`<option ${o===p.role?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Posição<select id="mPos"><option value="">Por definir</option>${POS.map(o=>`<option ${o===p.pos?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
@@ -493,7 +498,7 @@ function playerModal(id){$('#md').onclick=null;
   $('#mSave').onclick=()=>{try{savePlayer()}catch(err){toast('Erro ao gravar: '+err.message)}};
   const savePlayer=()=>{const first=$('#mName').value.trim(),last=$('#mLast').value.trim();const name=[first,last].filter(Boolean).join(' ');if(!first){$('#mName').focus();toast('Escreve o primeiro nome da jogadora.');return}
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
-    Object.assign(p,{sea,name,first,last,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
+    Object.assign(p,{sea,name,first,last,role:$('#mRole').value,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
     /* capitã / subcapitã valem para a época escolhida no topo; só uma de cada por época */
     const k=selSea(),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
     if(c)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===c)delete o.capS[k]});
@@ -572,7 +577,7 @@ function gameModal(id,date){$('#md').onclick=null;
   const g0=id?S.games.find(x=>x.id===id):{id:uid('g'),date:date||'',time:'22:00',opp:'',venue:'Polidesportivo de Lamelas',comp:seaObj(selSea()).comp||'ACFAST 26/27',where:'',status:'sched',gf:null,ga:null,events:[],squad:[]};
   const g=clone(g0);const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
   const gSea=g0.date?seasonOf(g0.date):selSea();/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
-  const sortedP=S.players.filter(p=>(p.sea||['2627']).includes(gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const sortedP=S.players.filter(p=>!isStaff(p)&&(p.sea||['2627']).includes(gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
     <select data-k="p"><option value="">— jogadora —</option>${sortedP.map(p=>`<option value="${esc(p.id)}" ${p.id===e.p?'selected':''}>${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('')}</select>
     <input type="number" data-k="m" placeholder="min" min="0" max="60" value="${esc(e.m)}"><button class="ib" data-del aria-label="Remover">×</button></div>`).join('')||'<p class="muted" style="margin:4px 0">Sem eventos registados.</p>';
