@@ -456,7 +456,7 @@ function oppBadge(n){const lg=oppLogo(n);if(lg)return `<span class="badge lg"><i
 function renderHome(){
   const nx=upcoming()[0],{P,T}=stats(),dg=doneGames(),last=dg[dg.length-1];
   let h='<div class="hero">';
-  if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}</span>
+  if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
     <div class="count" id="countdown"></div></div>`}
@@ -586,7 +586,7 @@ function renderGames(){
   const res=S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(b.date||'0000').localeCompare(a.date||'0000'));
   const item=g=>{const d=pd(g.date);const r=g.status==='done'?resL(g):null;
     return `<button class="gi" data-id="${esc(g.id)}"><span class="dt">${d?`<b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span>`:'<b>?</b><span>data</span>'}</span>
-    <span><span class="t">${vsHTML(g)}</span><br><span class="s">${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
+    <span><span class="t">${vsHTML(g)}</span><br><span class="s">${g.round?`<b style="color:#fff">${esc(g.round)}</b> · `:''}${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
     <span class="sc">${r?`${scH(g,'-')}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
   const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===seaBase(selSea())).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
@@ -603,7 +603,7 @@ $('#gameList').addEventListener('click',e=>{const b=e.target.closest('.gi');if(!
 $('#addEvt').onclick=()=>eventModal(null,TODAY);
 function dayModal(k){const d=pd(k);const gs=S.games.filter(g=>g.date===k),es=S.agenda.filter(e=>e.date===k).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   openM(`<h3>${DIAL[d.getDay()]}, ${d.getDate()} de ${MESL[d.getMonth()]}</h3>
-  ${gs.map(g=>`<button class="gi" data-g="${esc(g.id)}"><span class="dt"><b>${esc(g.time||'—')}</b><span>jogo</span></span><span><span class="t">${vsHTML(g)}</span><br><span class="s">${esc(g.venue||'')}</span></span><span class="sc">${g.status==='done'?scH(g,'-'):''}</span></button>`).join('')}
+  ${gs.map(g=>`<button class="gi" data-g="${esc(g.id)}"><span class="dt"><b>${esc(g.time||'—')}</b><span>jogo</span></span><span><span class="t">${vsHTML(g)}</span><br><span class="s">${g.round?`<b style="color:#fff">${esc(g.round)}</b>${g.venue?' · ':''}`:''}${esc(g.venue||'')}</span></span><span class="sc">${g.status==='done'?scH(g,'-'):''}</span></button>`).join('')}
   ${es.map(e=>`<button class="gi" data-e="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b style="font-size:20px">${esc(e.time||'—')}</b><span>${esc(e.type)}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${esc(e.place||'')}</span></span><span></span></button>`).join('')}
   ${!gs.length&&!es.length?'<p class="muted" style="margin-top:-4px">Nada marcado neste dia. O que queres marcar?</p>':''}
   <div class="mact"><button class="btn red" id="dGame">+ Jogo</button><button class="btn" data-t="Treino">+ Treino</button><button class="btn" data-t="Jantar">+ Jantar</button><button class="btn" data-t="Reunião">+ Reunião</button><button class="btn" data-t="Outro">+ Outro evento</button><span class="sp"></span><button class="btn ghost" id="dClose">Fechar</button></div>`);
@@ -648,6 +648,7 @@ function gameModal(id,date){$('#md').onclick=null;
   <datalist id="oppL">${opps.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
   <div class="fg"><label class="f">Adversário<input type="text" id="gOpp" list="oppL" value="${esc(g.opp)}"></label>
   <label class="f">Competição<input type="text" id="gComp" list="compL" value="${esc(g.comp)}"><datalist id="compL">${[...new Set(S.seasons.map(x=>x.comp).filter(Boolean).concat('ACFAST 26/27'))].map(c=>`<option value="${esc(c)}">`).join('')}<option value="Torneio de Natal ACFAST"><option value="Taça"><option value="Particular"></datalist></label>
+  <label class="f w">Tipo de jogo (opcional)<input type="text" id="gRnd" list="rndL" maxlength="60" value="${esc(g.round||'')}" placeholder="ex.: Semi-final 1.ª mão"><datalist id="rndL">${['Pré-eliminatória','Oitavos de final','Quartos de final','Semi-final'].flatMap(r=>[r+' 1.ª mão',r+' 2.ª mão']).concat('Final','Jogo único').map(r=>`<option value="${r}">`).join('')}</datalist></label>
   <label class="f">Data<input type="date" id="gDate" value="${esc(g.date)}"></label><label class="f">Hora<input type="time" id="gTime" value="${esc(g.time)}"></label>
   <label class="f w">Local<input type="text" id="gVen" value="${esc(g.venue)}"></label>
   <label class="f">Estado<select id="gSt"><option value="sched" ${g.status!=='done'?'selected':''}>Agendado</option><option value="done" ${g.status==='done'?'selected':''}>Realizado</option></select></label>
@@ -667,7 +668,7 @@ function gameModal(id,date){$('#md').onclick=null;
   $('#gSave').onclick=()=>{const opp=$('#gOpp').value.trim();if(!opp){$('#gOpp').focus();return}
     const gf=$('#gGf').value,ga=$('#gGa').value,st=$('#gSt').value;
     if(st==='done'&&(gf===''||ga==='')){toast('Indica o resultado para marcar como realizado.');return}
-    Object.assign(g,{opp,comp:$('#gComp').value.trim(),date:$('#gDate').value,time:$('#gTime').value,venue:$('#gVen').value.trim(),status:st,where:$('#gWh').value,gf:gf===''?null:+gf,ga:ga===''?null:+ga,events:g.events.filter(e=>e.p),squad:$$('#gSq input:checked').map(c=>c.value)});
+    Object.assign(g,{opp,round:$('#gRnd').value.trim().slice(0,60),comp:$('#gComp').value.trim(),date:$('#gDate').value,time:$('#gTime').value,venue:$('#gVen').value.trim(),status:st,where:$('#gWh').value,gf:gf===''?null:+gf,ga:ga===''?null:+ga,events:g.events.filter(e=>e.p),squad:$$('#gSq input:checked').map(c=>c.value)});
     const gl=g.events.filter(e=>e.t==='golo').length;
     const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i]=g;else S.games.push(g);
     save(true);closeM();renderAll();toast(gl>(g.gf||0)?'Atenção: há mais golos registados do que no resultado.':'Jogo guardado')};
@@ -1248,7 +1249,7 @@ function cleanImport(d){if(!d||typeof d!=='object'||d.kind!=='fcr-import')return
   const players=(Array.isArray(d.players)?d.players:[]).slice(0,60).map(p=>({name:cStr(p&&p.name,60).trim(),gk:!!(p&&p.gk),photo:p&&okImg(p.photo)?p.photo:'',st:{j:n0(p&&p.j),g:n0(p&&p.g),a:n0(p&&p.a),am:n0(p&&p.am),vm:n0(p&&p.vm),f:n0(p&&p.f)}})).filter(p=>p.name);
   const names=new Set(players.map(p=>p.name));
   const DT=/^\d{4}-\d{2}-\d{2}$/,TM=/^\d{2}:\d{2}$/;
-  const games=(Array.isArray(d.games)?d.games:[]).slice(0,80).map(g=>g&&typeof g==='object'?{date:DT.test(g.date)?g.date:'',time:TM.test(g.time)?g.time:'',opp:cStr(g.opp,60).trim(),venue:cStr(g.venue,80).trim(),where:['Casa','Fora','Neutro'].includes(g.where)?g.where:'',gf:n0(g.gf),ga:n0(g.ga),note:cStr(g.note,120),
+  const games=(Array.isArray(d.games)?d.games:[]).slice(0,80).map(g=>g&&typeof g==='object'?{date:DT.test(g.date)?g.date:'',time:TM.test(g.time)?g.time:'',opp:cStr(g.opp,60).trim(),venue:cStr(g.venue,80).trim(),where:['Casa','Fora','Neutro'].includes(g.where)?g.where:'',gf:n0(g.gf),ga:n0(g.ga),note:cStr(g.note,120),round:cStr(g.round,60).trim(),
     squad:[...new Set((Array.isArray(g.squad)?g.squad:[]).map(x=>cStr(x,60)).filter(x=>names.has(x)))],
     events:(Array.isArray(g.events)?g.events:[]).slice(0,80).filter(e=>e&&EVT[e.t]&&names.has(e.p)).map(e=>({t:e.t,p:cStr(e.p,60),m:''}))}:null).filter(g=>g&&g.date&&g.opp);
   const logos={};if(d.logos&&typeof d.logos==='object')Object.keys(d.logos).slice(0,40).forEach(k=>{if(okImg(d.logos[k]))logos[cStr(k,60)]=d.logos[k]});
@@ -1290,6 +1291,7 @@ function impApply(d,map,replacePh){const sea=d.season;
       events:g.events.map(e=>({t:e.t,p:pid[e.p],m:''})).filter(e=>e.p),squad:g.squad.map(n=>pid[n]).filter(Boolean),src:'copafacil'};
     if(isSub(sea))o.sea=sea;
     if(g.note)o.note=g.note;
+    if(g.round){o.round=g.round;if(ex&&ex.note&&!g.note)delete ex.note}
     if(ex){Object.assign(ex,o);atual++}else{S.games.push(o);novos++}});
   save(true);closeM();goSeason(sea);renderAll();impDone();
   toast(`Época ${seaLabel(sea)}: ${novos} jogos novos, ${atual} atualizados, ${novas} jogadoras novas, ${fotos} fotos`)}
