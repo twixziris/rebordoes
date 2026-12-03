@@ -639,7 +639,6 @@ async function avatarC(x,p,cx,cy,r){const img=await loadImg(ph(p.id));x.save();x
   x.restore();x.beginPath();x.arc(cx,cy,r,0,7);x.strokeStyle='#fff';x.lineWidth=4;x.stroke()}
 async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g:0,a:0,am:0,vm:0};postBg(x,W,H);await postHead(x,W,'ÉPOCA '+seaLabel(selSea()));
   const story=H>1500,top=story?240:200,ph_h=story?800:560,ph_w=Math.round(ph_h*.8),px=W-ph_w-(story?60:40);
-  if(p.num){x.save();x.font=BC(800,story?470:400);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,top+(story?470:400));x.restore()}
   const img=await loadImg(ph(p.id));
   if(img){x.save();rrect(x,px,top,ph_w,ph_h,30);x.clip();cover(x,img,px,top,ph_w,ph_h);const g=x.createLinearGradient(0,top+ph_h*.55,0,top+ph_h);g.addColorStop(0,'rgba(6,16,48,0)');g.addColorStop(1,'rgba(6,16,48,.95)');x.fillStyle=g;x.fillRect(px,top,ph_w,ph_h);x.restore()}
   else{await avatarC(x,p,px+ph_w/2,top+ph_h/2-40,ph_w*.36)}
@@ -647,6 +646,9 @@ async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g
   /* na publicação o nome fica sempre à esquerda da foto, nunca por cima: se não couber numa linha, vai para duas */
   const nmW=story?W-120:px-60-28;let lines=[nm],ns=fitTxt(x,nm,nmW,story?170:150,800,BC);
   if(!story&&ns<110&&nm.includes(' ')){const w=nm.split(/\s+/);lines=[w[0],w.slice(1).join(' ')];ns=Math.min(...lines.map(l=>fitTxt(x,l,nmW,130,800,BC)))}
+  /* número grande sempre por cima do nome: se o nome ocupa duas linhas, o número encolhe para caber */
+  if(p.num){const nb0=story?top+470:top+400,nb=lines.length>1?Math.min(nb0,ny-ns*.9-ns*.82-14):nb0,nsz=story?470:Math.min(400,Math.max(160,(nb-top+10)/.74));
+    x.save();x.font=BC(800,nsz);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,story?nb0:nb);x.restore()}
   x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=24;x.fillStyle='#fff';x.font=BC(800,ns);lines.forEach((l,i)=>x.fillText(l,60,ny-(lines.length-1-i)*ns*.9));x.restore();
   const tags=[p.pos,p.num?'Nº '+p.num:'',p.cap?'Capitã':''].filter(Boolean);let tx=60;x.font=MO(800,24);
   tags.forEach((t,i)=>{const tw=x.measureText(t.toUpperCase()).width+40;rrect(x,tx,ny+24,tw,50,25);x.fillStyle=i===0?'#e2243a':'rgba(255,255,255,.14)';x.fill();x.fillStyle='#fff';x.fillText(t.toUpperCase(),tx+20,ny+58);tx+=tw+12});
