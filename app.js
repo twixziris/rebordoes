@@ -1129,5 +1129,11 @@ function initBoard(){let saved=null;try{saved=JSON.parse(ds().getItem('fcr-board
 function renderAll(){renderCrest();renderHome();renderSquad();renderGames();renderStats();if(BD.play){renderLib();renderInfo();drawDyn()}}
 $('#acctBtn').addEventListener('click',()=>acctModal());
 route();boot();initDesktop();
-if(!inClaude()&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if(!inClaude()&&'serviceWorker' in navigator&&location.protocol==='https:'){
+  /* atualizações: procura versão nova ao abrir e ao voltar à app; quando chega, recarrega (se não houver nada por gravar) */
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{})})}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded)return;const go=()=>{if(dirty){setTimeout(go,1500);return}reloaded=true;location.reload()};go()});
+}
 }
