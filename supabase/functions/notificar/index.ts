@@ -44,11 +44,13 @@ async function sendAll(msg: { title: string; body: string; url: string; tag: str
   return { enviados: ok, total: subs.length };
 }
 
-// dia de hoje em Portugal
-function hoje() {
-  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-  return p; // AAAA-MM-DD
+// dia de hoje em Portugal (AAAA-MM-DD); dias = 1 dá o dia de amanhã
+function hoje(dias = 0) {
+  const t = new Date(Date.now() + dias * 86400000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
 }
+const hora = (e: Record<string, unknown>) =>
+  e.time ? clean(e.time, 5) + (e.end ? "–" + clean(e.end, 5) : "") : "";
 
 Deno.serve(async (req) => {
   const o = req.headers.get("origin");
@@ -75,7 +77,26 @@ Deno.serve(async (req) => {
         url: APP + "#jogos", tag: "jogo-" + clean(g.id, 60),
       }));
     }
-    return out({ jogos: jogos.length, res });
+    // treinos: no próprio dia, aviso do treino; no dia anterior, pedido para responder se vão
+    const treinos = ((st && st.agenda) || []).filter((e: Record<string, unknown>) => e && e.type === "Treino");
+    const amanha = hoje(1);
+    const hojeT = treinos.filter((e: Record<string, unknown>) => e.date === d);
+    const amanhaT = treinos.filter((e: Record<string, unknown>) => e.date === amanha);
+    for (const e of hojeT) {
+      res.push(await sendAll({
+        title: "Hoje há treino! ⚽",
+        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") || "Vê os detalhes na app.",
+        url: APP + "#inicio", tag: "treino-" + clean(e.id, 60),
+      }));
+    }
+    for (const e of amanhaT) {
+      res.push(await sendAll({
+        title: "Amanhã há treino: vais? 🗳️",
+        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") + " — responde na app se vais, não vais ou talvez.",
+        url: APP + "#inicio", tag: "votar-" + clean(e.id, 60),
+      }));
+    }
+    return out({ jogos: jogos.length, treinosHoje: hojeT.length, treinosAmanha: amanhaT.length, res });
   }
 
   // avisos da equipa técnica: só contas admin ou equipa técnica

@@ -1464,7 +1464,7 @@ async function notify(p){if(!useAuth()||!AUTH)return;
 async function pushBox(){const el=$('#pushBox');if(!el)return;
   if(!pushOK()){el.innerHTML=`<p class="muted" style="margin:0">${isIOS()&&!standalone()?'No iPhone as notificações só funcionam com a app instalada no ecrã principal (Partilhar → Adicionar ao ecrã principal). Depois abre a app pelo ícone e volta aqui.':'Este browser não deixa receber notificações.'}</p>`;return}
   const s=await pushSub().catch(()=>null);const on=!!s&&Notification.permission==='granted';
-  el.innerHTML=`<p class="muted" style="margin:0 0 8px">${on?'Estão ligadas neste telemóvel: recebes a convocatória, as mudanças de treino e o lembrete no dia do jogo.':Notification.permission==='denied'?'Estão bloqueadas nas definições do telemóvel para esta app.':'Recebe a convocatória, as mudanças de treino e um lembrete no dia do jogo.'}</p>
+  el.innerHTML=`<p class="muted" style="margin:0 0 8px">${on?'Estão ligadas neste telemóvel: recebes a convocatória, as mudanças de treino, o lembrete no dia do jogo, o aviso no dia do treino e, na véspera de cada treino, o pedido para responderes se vais.':Notification.permission==='denied'?'Estão bloqueadas nas definições do telemóvel para esta app.':'Recebe a convocatória, as mudanças de treino e um lembrete no dia do jogo.'}</p>
     <button class="btn ${on?'ghost':'red'}" id="pushTg">${on?'Desligar notificações':'Ativar notificações'}</button>`;
   $('#pushTg').onclick=async()=>{if(on)await pushOff();else await pushOn();pushBox()}}
 
