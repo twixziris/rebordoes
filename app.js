@@ -1471,7 +1471,7 @@ async function pushBox(){const el=$('#pushBox');if(!el)return;
 /* o cartaz pré-definido do clube (azul-marinho, riscas, losango, atleta recortada, patrocinadores),
    com uma atleta diferente em cada jogo da época */
 /* o cartaz pré-definido (design e patrocinadores) é só para os jogos da época 26/27 */
-const POSTER_SEAS=['2627'];const hasPoster=g=>POSTER_SEAS.includes(seaBase(gSeaOf(g)));
+const POSTER_SEAS=['2627'];const hasPoster=g=>POSTER_SEAS.includes(seaBase(gSeaOf(g)))&&isEditor();/* contas de jogadora não fazem cartazes */
 const SPON=['spon1','spon2','spon3'];
 /* logos dos patrocinadores que vêm com a app (podem ser trocados ou tirados na janela do cartaz) */
 const DEFSPON={spon1:'patrocinadores/imocarisma.jpg',spon2:'patrocinadores/braseiro-das-aves.jpg',spon3:'patrocinadores/barbearia-bela.jpg'};
@@ -1480,7 +1480,7 @@ const cutKey=pid=>'cut_'+pid;
 function posterAll(g){const sea=gSeaOf(g);return S.players.filter(p=>!isStaff(p)&&inPlantel(p,sea)).sort((a,b)=>(+a.num||99)-(+b.num||99)||String(a.name).localeCompare(String(b.name)))}
 function posterPick(g){if(g.posterP&&pl(g.posterP))return g.posterP;const all=posterAll(g);if(!all.length)return null;
   const wc=all.filter(p=>PH[cutKey(p.id)]),wp=all.filter(p=>ph(p.id)),L=wc.length?wc:wp.length?wp:all;
-  const sea=gSeaOf(g);const gs=S.games.filter(x=>gSeaOf(x)===sea&&hasPoster(x)).sort((a,b)=>((a.date||'9999')+(a.time||'')).localeCompare((b.date||'9999')+(b.time||'')));
+  const sea=gSeaOf(g);const gs=S.games.filter(x=>gSeaOf(x)===sea&&POSTER_SEAS.includes(seaBase(gSeaOf(x)))).sort((a,b)=>((a.date||'9999')+(a.time||'')).localeCompare((b.date||'9999')+(b.time||'')));
   let i=gs.findIndex(x=>x.id===g.id);if(i<0)i=gs.length;return L[i%L.length].id}
 const shortOpp=n=>{const w=String(n||'').trim().split(/\s+/);const pre=/^(a\.?r\.?|a\.?d\.?c?\.?|c\.?d\.?|f\.?c\.?|g\.?d\.?|u\.?d\.?|s\.?c\.?|c\.?f\.?|a\.?c\.?r?\.?|ass\.?|clube|grupo|desportivo)$/i;const r=w.filter(x=>!pre.test(x));return (r.length?r:w).join(' ').toUpperCase()};
 function TX(x,t,cx,cy,font,fill,st,sc){x.font=font;x.textAlign='center';x.textBaseline='middle';if(st){x.lineJoin='round';x.lineWidth=st*2;x.strokeStyle=sc||'#0a1946';x.strokeText(t,cx,cy)}x.fillStyle=fill;x.fillText(t,cx,cy)}
