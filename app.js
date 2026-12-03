@@ -432,7 +432,10 @@ function cleanFor(key,src){if(CLEANL[key]&&CLEANL[key].src===src)return CLEANL[k
 function oppLogo(n){const t=norm(n);const own=n&&PH[tkey(n)];if(own)return cleanFor(tkey(n),own);const k=t.includes('areal')?'areal':t.includes('reguenga')?'reguenga':(/\bast\b|santo tirso/.test(t)?'ast':(t.includes('rebord')?'rebordoes':''));return k&&OPPL[k]||''}
 const ml=n=>{const l=oppLogo(n);return l?`<img class="ml" src="${esc(l)}" alt="">`:''};
 /* 'FC Rebordões vs Adversário' com emblemas alinhados (não parte a meio de um nome) */
-const vsHTML=g=>`<span class="vsr"><span class="tm">${mlR()}<span>FC Rebordões</span></span><span class="vsx">vs</span><span class="tm">${ml(g.opp)}<span>${esc(g.opp)}</span></span></span>`;
+/* a equipa da casa aparece sempre primeiro (e o resultado na mesma ordem) */
+const away=g=>g.where==='Fora';
+const vsHTML=g=>{const a=`<span class="tm">${mlR()}<span>FC Rebordões</span></span>`,b=`<span class="tm">${ml(g.opp)}<span>${esc(g.opp)}</span></span>`;return `<span class="vsr">${away(g)?b:a}<span class="vsx">vs</span>${away(g)?a:b}</span>`};
+const scH=(g,sep)=>away(g)?`${+g.ga}${sep}${+g.gf}`:`${+g.gf}${sep}${+g.ga}`;
 const mlR=()=>(LOGO||DEFLOGO)?`<img class="ml" src="${esc(LOGO||DEFLOGO)}" alt="">`:'';
 function renderCrest(){$('#crestBtn').innerHTML=crestHTML()}
 $('#crestBtn').addEventListener('click',()=>$('#logoIn').click());
@@ -447,14 +450,14 @@ function renderHome(){
   const nx=upcoming()[0],{P,T}=stats(),dg=doneGames(),last=dg[dg.length-1];
   let h='<div class="hero">';
   if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}</span>
-    <div class="vs"><div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div><span class="x">VS</span><div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div></div>
+    <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
     <div class="count" id="countdown"></div></div>`}
   else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">Época ${seaLabel(selSea())}</span><h2 style="margin-top:18px">Época terminada</h2><p class="muted">Estás a ver os dados da época ${seaLabel(selSea())}. Muda de época no topo.</p></div>`;
   else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
-    <div class="res"><span class="score">${+last.gf} - ${+last.ga}</span><div><b>${vsHTML(last)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
+    <div class="res"><span class="score">${scH(last,' - ')}</span><div><b>${vsHTML(last)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
   h+=`<div class="card"><div class="h3">Época ${seaLabel(selSea())}${selSea()===CURSEA?' até agora':''}</div><div class="sumrow"><div><b>${T.j}</b><span>Jogos</span></div><div><b>${T.v}-${T.e}-${T.d}</b><span>V-E-D</span></div><div><b>${T.gm}:${T.gs}</b><span>Golos</span></div><div><b>${T.pts}</b><span>Pontos</span></div></div>
     <div class="form"><span class="muted" style="font-size:12.5px;font-weight:700;margin-right:4px">Forma</span>${dg.slice(-5).map(g=>`<span class="tag ${resL(g)}">${resL(g)}</span>`).join('')||'<span class="muted">—</span>'}</div></div>`;
   h+='</div></div>';
@@ -560,7 +563,7 @@ function renderGames(){
     const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const inS=seasonOf(k)===selSea();const gs=inS?S.games.filter(g=>g.date===k):[];
     const lg=gs.map(g=>{const l=oppLogo(g.opp);return l?`<img src="${esc(l)}" alt="">`:'<span class="gdot"></span>'}).slice(0,2).join('');
-    const sc=gs.length===1&&gs[0].status==='done'?`<span class="gsc">${+gs[0].gf}-${+gs[0].ga}</span>`:'';
+    const sc=gs.length===1&&gs[0].status==='done'?`<span class="gsc">${scH(gs[0],'-')}</span>`:'';
     const es=inS?S.agenda.filter(e=>e.date===k):[];const ed=es.length?`<span class="edots">${es.slice(0,4).map(e=>`<i style="background:${ecol(e.type)}"></i>`).join('')}</span>`:'';
     h+=`<button class="${d.getMonth()!==m?'out ':''}${k===TODAY?'today':''}" data-d="${k}" aria-label="${d.getDate()} ${MESL[d.getMonth()]}${gs.length?', '+gs.map(g=>esc(g.opp)).join(', '):''}${es.length?', '+es.map(e=>esc(e.title||e.type)).join(', '):''}"><span class="dnum">${d.getDate()}</span>${gs.length?`<span class="lgs">${lg}</span>${sc}`:''}${ed}</button>`}
   $('#calGrid').innerHTML=h;
@@ -569,7 +572,7 @@ function renderGames(){
   const item=g=>{const d=pd(g.date);const r=g.status==='done'?resL(g):null;
     return `<button class="gi" data-id="${esc(g.id)}"><span class="dt">${d?`<b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span>`:'<b>?</b><span>data</span>'}</span>
     <span><span class="t">${vsHTML(g)}</span><br><span class="s">${d?DIA[d.getDay()]+(g.time?' · '+esc(g.time):''):'Data por confirmar'}${g.venue?' · '+esc(g.venue):''}${g.comp?' · '+esc(g.comp):''}</span></span>
-    <span class="sc">${r?`${+g.gf}-${+g.ga}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
+    <span class="sc">${r?`${scH(g,'-')}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
   const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===selSea()).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(item).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(eitem).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
