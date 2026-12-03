@@ -593,8 +593,7 @@ async function postHead(x,W,title){const lg=await loadImg(LOGO||DEFLOGO);const h
   x.fillStyle='#fff';x.font=BC(800,62);x.textBaseline='alphabetic';x.fillText('FC REBORDÕES',tx,118);
   x.fillStyle='#a9b8e6';x.font=MO(700,22);x.fillText('FUTSAL FEMININO · ACFAST 26/27',tx,160);
   if(title){x.textAlign='right';x.fillStyle='#e2243a';x.font=BC(800,30);x.fillText(title,W-60,118);x.textAlign='left'}}
-function postFoot(x,W,H){const d=new Date();x.fillStyle='#fff';x.font=MO(700,22);x.textAlign='right';x.fillText('@fcrebordoes_futsal_feminino',W-56,H-50);
-  x.fillStyle='rgba(255,255,255,.65)';x.font=MO(600,19);x.fillText('Estatísticas até '+d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear(),W-56,H-84);x.textAlign='left'}
+function postFoot(x,W,H){const d=new Date();x.textAlign='right';x.fillStyle='rgba(255,255,255,.7)';x.font=MO(600,20);x.fillText('Estatísticas até '+d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear(),W-56,H-50);x.textAlign='left'}
 function statBox(x,a,b,w,h,v,l,hl){rrect(x,a,b,w,h,22);x.fillStyle=hl?'#e2243a':'rgba(255,255,255,.08)';x.fill();if(!hl){x.strokeStyle='rgba(255,255,255,.12)';x.lineWidth=2;x.stroke()}
   x.fillStyle='#fff';x.textAlign='center';x.font=BC(800,Math.round(h*.52));x.fillText(String(v),a+w/2,b+h*.6);fitTxt(x,l.toUpperCase(),w-28,Math.min(28,Math.round(h*.13)),700,MO);x.fillStyle=hl?'#fff':'#b9c6ee';x.fillText(l.toUpperCase(),a+w/2,b+h*.85);x.textAlign='left'}
 async function avatarC(x,p,cx,cy,r){const img=await loadImg(ph(p.id));x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.closePath();x.fillStyle='#152b66';x.fill();x.clip();
