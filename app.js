@@ -487,7 +487,7 @@ $('#posFilter').addEventListener('change',e=>{if(e.target.id!=='posSel')return;p
 $('#squad').addEventListener('click',e=>{if(e.target.closest('#addC'))return playerModal();const c=e.target.closest('.pc');if(c)playerModal(c.dataset.id)});
 $('#addPlayer').addEventListener('click',()=>playerModal());
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-$('#bulkPh').addEventListener('click',()=>$('#bulkIn').click());
+/* botão 'Carregar várias fotos' retirado do plantel */
 $('#bulkIn').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   toast('A preparar '+files.length+' fotos…');
   const items=[];for(const f of files.slice(0,40)){try{const src=await readImg(f,400,500,'cover');const fn=norm(f.name);
