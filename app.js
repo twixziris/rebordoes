@@ -600,16 +600,16 @@ async function avatarC(x,p,cx,cy,r){const img=await loadImg(ph(p.id));x.save();x
   if(img)cover(x,img,cx-r,cy-r,2*r,2*r*1.25);else{x.fillStyle='#fff';x.textAlign='center';x.font=BC(800,r);x.fillText(p.num||ini(p.name),cx,cy+r*.35);x.textAlign='left'}
   x.restore();x.beginPath();x.arc(cx,cy,r,0,7);x.strokeStyle='#fff';x.lineWidth=4;x.stroke()}
 async function drawPlayerPost(x,W,H,p){const {P}=stats();const s=P[p.id]||{j:0,g:0,a:0,am:0,vm:0};postBg(x,W,H);await postHead(x,W,'ÉPOCA 26/27');
-  const story=H>1500,top=story?250:200,ph_h=story?880:560,ph_w=Math.round(ph_h*.8),px=W-ph_w-40;
+  const story=H>1500,top=story?240:200,ph_h=story?800:560,ph_w=Math.round(ph_h*.8),px=W-ph_w-(story?60:40);
   if(p.num){x.save();x.font=BC(800,story?470:400);x.lineWidth=5;x.strokeStyle='rgba(255,255,255,.18)';x.strokeText(String(p.num),44,top+(story?470:400));x.restore()}
   const img=await loadImg(ph(p.id));
   if(img){x.save();rrect(x,px,top,ph_w,ph_h,30);x.clip();cover(x,img,px,top,ph_w,ph_h);const g=x.createLinearGradient(0,top+ph_h*.55,0,top+ph_h);g.addColorStop(0,'rgba(6,16,48,0)');g.addColorStop(1,'rgba(6,16,48,.95)');x.fillStyle=g;x.fillRect(px,top,ph_w,ph_h);x.restore()}
   else{await avatarC(x,p,px+ph_w/2,top+ph_h/2-40,ph_w*.36)}
-  const ny=top+ph_h-(story?60:40);const nm=String(p.name||'').toUpperCase();const ns=fitTxt(x,nm,W-120,story?170:150,800,BC);
+  const ny=story?top+ph_h+150:top+ph_h-40;const nm=String(p.name||'').toUpperCase();const ns=fitTxt(x,nm,W-120,story?170:150,800,BC);
   x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=24;x.fillStyle='#fff';x.font=BC(800,ns);x.fillText(nm,60,ny);x.restore();
   const tags=[p.pos,p.num?'Nº '+p.num:'',p.cap?'Capitã':''].filter(Boolean);let tx=60;x.font=MO(800,24);
   tags.forEach((t,i)=>{const tw=x.measureText(t.toUpperCase()).width+40;rrect(x,tx,ny+24,tw,50,25);x.fillStyle=i===0?'#e2243a':'rgba(255,255,255,.14)';x.fill();x.fillStyle='#fff';x.fillText(t.toUpperCase(),tx+20,ny+58);tx+=tw+12});
-  const gy=ny+(story?150:108),gw=(W-120-2*24)/3,gh=story?250:140;
+  const gy=ny+(story?126:108),gw=(W-120-2*24)/3,gh=story?200:140;
   const cells=[[s.j,'Jogos'],[s.g,'Golos',1],[s.a,'Assistências'],[s.j?(s.g/s.j).toFixed(2).replace('.',','):'0','Golos/jogo'],[s.am,'Amarelos'],[s.vm,'Vermelhos']];
   cells.forEach((c,i)=>statBox(x,60+(i%3)*(gw+24),gy+Math.floor(i/3)*(gh+24),gw,gh,c[0],c[1],c[2]));
   postFoot(x,W,H);
@@ -642,7 +642,7 @@ async function drawSeasonPost(x,W,H){const {P,T}=stats();postBg(x,W,H);await pos
   return `🔴🔵 A época do FC Rebordões até agora: ${T.j} jogos, ${T.v} vitórias, ${T.e} empates e ${T.d} derrotas, com ${T.gm} golos marcados. Vamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
 function postModal(){$('#md').onclick=null;const ps=S.players.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   let kind=ps.length?'jog':'epoca',fmt='post',pid=ps[0]&&ps[0].id,cap='',busy=0;
-  openM(`<h3>Criar post para o Instagram</h3>
+  openM(`<h3>Partilhar no Instagram</h3>
   <div class="fg"><label class="f">Tipo de post<select id="poKind"><option value="jog">Estatísticas de uma jogadora</option><option value="marc">Melhores marcadoras</option><option value="epoca">Resumo da época</option></select></label>
   <label class="f">Formato<select id="poFmt"><option value="post">Publicação (4:5)</option><option value="story">Story (9:16)</option></select></label>
   <label class="f" id="poPW">Jogadora<select id="poP">${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.num?' · '+esc(p.num):''}</option>`).join('')}</select></label></div>
