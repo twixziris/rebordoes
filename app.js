@@ -420,7 +420,11 @@ function cleanLogo(src){return new Promise(res=>{const im=new Image();im.onload=
   if(removed<N*.02){res(src);return}
   /* 3) suaviza a orla */
   for(let p=0;p<N;p++){if(gone[p])continue;if(nb(p).some(o=>gone[o])){const dd=dist(p);if(dd<150)a[p*4+3]=Math.min(a[p*4+3],Math.round(dd/150*255))}}
-  x.putImageData(d,0,0);res(c.toDataURL('image/png'))}catch(e){res(src)}};im.onerror=()=>res(src);im.src=src})}
+  x.putImageData(d,0,0);
+  /* logo muito escuro (ex.: desenho a preto): leva um contorno claro para se ver em fundo escuro */
+  let L=0,m=0;for(let p=0;p<N;p++){if(a[p*4+3]>200){const i=p*4;L+=.3*a[i]+.59*a[i+1]+.11*a[i+2];m++}}
+  if(m&&L/m<70){const c2=document.createElement('canvas');c2.width=W;c2.height=H;const y=c2.getContext('2d');y.shadowColor='rgba(255,255,255,.95)';y.shadowBlur=Math.max(2,W/90);for(let k=0;k<4;k++)y.drawImage(c,0,0);y.shadowBlur=0;y.drawImage(c,0,0);res(c2.toDataURL('image/png'));return}
+  res(c.toDataURL('image/png'))}catch(e){res(src)}};im.onerror=()=>res(src);im.src=src})}
 function cleanFor(key,src){if(CLEANL[key]&&CLEANL[key].src===src)return CLEANL[key].out;
   if(CLEANING[key]!==src){CLEANING[key]=src;cleanLogo(src).then(out=>{CLEANL[key]={src,out};clearTimeout(cleanT);cleanT=setTimeout(renderAll,60)})}
   return src}
