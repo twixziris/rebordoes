@@ -1471,6 +1471,9 @@ async function pushBox(){const el=$('#pushBox');if(!el)return;
 /* o cartaz pré-definido do clube (azul-marinho, riscas, losango, atleta recortada, patrocinadores),
    com uma atleta diferente em cada jogo da época */
 const SPON=['spon1','spon2','spon3'];
+/* logos dos patrocinadores que vêm com a app (podem ser trocados ou tirados na janela do cartaz) */
+const DEFSPON={spon1:'patrocinadores/imocarisma.jpg',spon2:'patrocinadores/braseiro-das-aves.jpg',spon3:'patrocinadores/barbearia-bela.jpg'};
+const sponSrc=k=>k in PH?PH[k]:DEFSPON[k];
 const cutKey=pid=>'cut_'+pid;
 function posterAll(g){const sea=gSeaOf(g);return S.players.filter(p=>!isStaff(p)&&inPlantel(p,sea)).sort((a,b)=>(+a.num||99)-(+b.num||99)||String(a.name).localeCompare(String(b.name)))}
 function posterPick(g){if(g.posterP&&pl(g.posterP))return g.posterP;const all=posterAll(g);if(!all.length)return null;
@@ -1504,7 +1507,7 @@ async function crestPair(g,y,h,nameY,nameSize){const reb=await loadImg(LOGO||DEF
   const R={img:reb?outlined(reb,h,0):null,name:'REBORDÕES'},O={img:opp?outlined(opp,h,4):null,name:shortOpp(g.opp)};return away(g)?[O,R]:[R,O]}
 function isDarkImg(im){try{const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(im,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let s=0,n=0;
   for(let i=0;i<24;i++)for(const [px,py] of [[i,0],[i,23],[0,i],[23,i]]){const k=(py*24+px)*4;if(d[k+3]<40)continue;s+=.3*d[k]+.59*d[k+1]+.11*d[k+2];n++}return n>10&&s/n<110}catch(e){return false}}
-async function sponsorRow(x,W,y,h,label,labelY){const ims=(await Promise.all(SPON.map(k=>PH[k]?loadImg(PH[k]):null))).filter(Boolean);if(!ims.length)return;
+async function sponsorRow(x,W,y,h,label,labelY){const ims=(await Promise.all(SPON.map(k=>sponSrc(k)?loadImg(sponSrc(k)):null))).filter(Boolean);if(!ims.length)return;
   if(label)TX(x,label,W/2,labelY,MOF(700,Math.round(h*.2)),'rgb(190,205,235)');
   const items=ims.map(im=>{const dark=isDarkImg(im);const ih=dark?h:h-Math.round(h*.14);const iw=im.width*ih/im.height;return {im,dark,ih,iw,w:dark?iw:iw+Math.round(h*.24)}});
   const gap=Math.round(h*.22);let tot=items.reduce((a,b)=>a+b.w,0)+gap*(items.length-1);const k=Math.min(1,(W-80)/tot);tot*=k;let cx=(W-tot)/2;
@@ -1552,7 +1555,7 @@ function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g)return;$('#m
   <div class="mact"><button class="btn red" id="pkShare">Partilhar</button><button class="btn" id="pkDl">Descarregar imagem</button><button class="btn ghost" id="pkCap">Copiar legenda</button><span class="sp"></span><button class="btn ghost" id="pkBack">Voltar ao jogo</button></div>
   ${ed?`<details class="card" style="margin-top:14px"><summary class="h3" style="cursor:pointer;margin:0">Patrocinadores e fotos recortadas</summary>
     <p class="muted" style="margin-top:8px">Os logos aparecem em baixo em todos os cartazes. Usa imagens com boa resolução (PNG sem fundo fica melhor).</p>
-    <div class="spons">${SPON.map((s,i)=>`<div class="spon"><div class="sponi">${PH[s]?`<img src="${esc(PH[s])}" alt="">`:`<span class="muted">Patrocinador ${i+1}</span>`}</div><label class="btn sm">Escolher<input type="file" accept="image/*" data-spon="${s}" hidden></label>${PH[s]?`<button class="btn sm ghost" data-sponx="${s}">Tirar</button>`:''}</div>`).join('')}</div>
+    <div class="spons">${SPON.map((s,i)=>`<div class="spon"><div class="sponi">${sponSrc(s)?`<img src="${esc(sponSrc(s))}" alt="">`:`<span class="muted">Patrocinador ${i+1}</span>`}</div><label class="btn sm">${sponSrc(s)?'Trocar':'Escolher'}<input type="file" accept="image/*" data-spon="${s}" hidden></label>${sponSrc(s)?`<button class="btn sm ghost" data-sponx="${s}">Tirar</button>`:''}</div>`).join('')}</div>
     <div class="h3" style="margin-top:14px">Foto recortada da atleta</div>
     <p class="muted" style="margin-top:0">No cartaz fica melhor uma foto sem fundo (PNG). Sem ela, a app usa a foto da ficha.</p>
     <div class="mact" style="margin-top:6px"><label class="btn sm">Escolher recorte desta atleta<input type="file" accept="image/png,image/webp" id="pkCut" hidden></label><button class="btn sm ghost" id="pkCutX" ${PH[cutKey(pid)]?'':'hidden'}>Tirar recorte</button><label class="btn sm ghost">Importar ficheiro de recortes e logos<input type="file" accept=".json,application/json" id="pkImp" hidden></label></div></details>`:''}`,true);
