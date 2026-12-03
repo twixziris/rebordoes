@@ -43,3 +43,13 @@ Antes de cada alteração, a base de dados guarda a versão anterior e quem a su
 - `supabase-setup.sql` — cria a tabela da base de dados.
 
 Nota: a chave *anon* fica visível no código, mas sem conta não dá acesso aos dados. Só os emblemas (`logos.json`) e os ícones são públicos.
+
+## Disponibilidade, presenças, notificações e cartazes
+
+1. **Base de dados:** no Supabase, SQL Editor, correr `supabase-novidades.sql` (depois do `supabase-setup.sql`).
+2. **Ligar contas a jogadoras:** na app, A minha conta → Gerir contas → em cada conta de jogadora escolher "É a …".
+3. **Notificações:** no Supabase, Edge Functions → criar a função `notificar` com o código de `supabase/functions/notificar/index.ts`,
+   e em Edge Functions → Secrets juntar `VAPID_PUBLIC`, `VAPID_PRIVATE`, `VAPID_SUBJECT` e `CRON_SECRET` (as chaves não estão no repositório).
+   O lembrete no dia do jogo é um agendamento diário (pg_cron + pg_net) que chama a função com o `CRON_SECRET`.
+4. **Cartazes:** num jogo, "Cartaz para o Instagram". Os logos dos patrocinadores e as fotos recortadas das atletas
+   carregam-se uma vez nessa janela ("Patrocinadores e fotos recortadas") e ficam na base de dados, não no repositório.

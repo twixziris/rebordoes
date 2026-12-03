@@ -1,0 +1,93 @@
+// FC Rebordões · Gestão — envia notificações para os telemóveis com a app instalada.
+// Supabase -> Edge Functions -> Deploy a new function -> Via Editor -> nome "notificar" -> colar este ficheiro.
+// Secrets precisos (Edge Functions -> Secrets): VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT, CRON_SECRET.
+// SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY já existem por defeito.
+import webpush from "npm:web-push@3.6.7";
+
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ORIGINS = ["https://twixziris.github.io"];
+const APP = "https://twixziris.github.io/rebordoes/";
+
+webpush.setVapidDetails(
+  Deno.env.get("VAPID_SUBJECT") || "mailto:admin@example.com",
+  Deno.env.get("VAPID_PUBLIC")!,
+  Deno.env.get("VAPID_PRIVATE")!,
+);
+
+const cors = (o: string | null) => ({
+  "Access-Control-Allow-Origin": o && ORIGINS.includes(o) ? o : ORIGINS[0],
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-cron-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+const db = (path: string, init: RequestInit = {}) =>
+  fetch(URL_ + "/rest/v1" + path, {
+    ...init,
+    headers: { apikey: SRK, Authorization: "Bearer " + SRK, "Content-Type": "application/json", ...(init.headers || {}) },
+  });
+const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+
+async function sendAll(msg: { title: string; body: string; url: string; tag: string }) {
+  const r = await db("/push_subs?select=endpoint,sub");
+  const subs: { endpoint: string; sub: webpush.PushSubscription }[] = r.ok ? await r.json() : [];
+  let ok = 0;
+  await Promise.all(subs.map(async (s) => {
+    try {
+      await webpush.sendNotification(s.sub, JSON.stringify(msg), { TTL: 60 * 60 * 12, urgency: "high" });
+      ok++;
+    } catch (e) {
+      const st = (e as { statusCode?: number }).statusCode;
+      if (st === 404 || st === 410) await db("/push_subs?endpoint=eq." + encodeURIComponent(s.endpoint), { method: "DELETE" });
+    }
+  }));
+  return { enviados: ok, total: subs.length };
+}
+
+// dia de hoje em Portugal
+function hoje() {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return p; // AAAA-MM-DD
+}
+
+Deno.serve(async (req) => {
+  const o = req.headers.get("origin");
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(o) });
+  const out = (b: unknown, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { ...cors(o), "Content-Type": "application/json" } });
+  if (req.method !== "POST") return out({ erro: "método" }, 405);
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* vazio */ }
+
+  // lembrete no dia do jogo: chamado pelo agendamento diário (pg_cron) com o segredo
+  if (body.tipo === "lembrete") {
+    const sec = Deno.env.get("CRON_SECRET");
+    if (!sec || req.headers.get("x-cron-secret") !== sec) return out({ erro: "sem acesso" }, 403);
+    const r = await db("/docs?path=eq.app%2Fstate&select=data");
+    const st = r.ok ? (await r.json())[0]?.data : null;
+    const d = hoje();
+    const jogos = ((st && st.games) || []).filter((g: Record<string, unknown>) => g.date === d && g.status !== "done");
+    const res = [];
+    for (const g of jogos) {
+      const casa = g.where === "Fora" ? clean(g.opp, 40) + " vs FC Rebordões" : "FC Rebordões vs " + clean(g.opp, 40);
+      res.push(await sendAll({
+        title: "Hoje há jogo! 🔴🔵",
+        body: casa + (g.time ? " · " + clean(g.time, 5) : "") + (g.venue ? " · " + clean(g.venue, 60) : ""),
+        url: APP + "#jogos", tag: "jogo-" + clean(g.id, 60),
+      }));
+    }
+    return out({ jogos: jogos.length, res });
+  }
+
+  // avisos da equipa técnica: só contas admin ou equipa técnica
+  const auth = req.headers.get("authorization") || "";
+  const u = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: SRK, Authorization: auth } });
+  if (!u.ok) return out({ erro: "sem sessão" }, 401);
+  const uid = (await u.json()).id;
+  const m = await db("/members?select=role&user_id=eq." + encodeURIComponent(uid));
+  const role = m.ok ? (await m.json())[0]?.role : null;
+  if (role !== "admin" && role !== "tecnica") return out({ erro: "sem acesso" }, 403);
+  const title = clean(body.titulo, 80), text = clean(body.corpo, 240);
+  if (!title) return out({ erro: "falta o título" }, 400);
+  const hash = /^#[a-z]{1,20}$/.test(String(body.vista || "")) ? String(body.vista) : "#inicio";
+  return out(await sendAll({ title, body: text, url: APP + hash, tag: clean(body.tag, 80) || "aviso" }));
+});
