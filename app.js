@@ -395,7 +395,36 @@ const CREST=`<svg viewBox="0 0 100 114" xmlns="http://www.w3.org/2000/svg" aria-
 const crestHTML=()=>(LOGO||DEFLOGO)?`<img src="${esc(LOGO||DEFLOGO)}" alt="Emblema FC Rebordões">`:CREST;
 /* emblemas importados (ex.: do Copa Fácil) ficam guardados como fotos 'tm_<nome da equipa>' */
 const tkey=n=>'tm_'+norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50);
-function oppLogo(n){const t=norm(n);const own=n&&PH[tkey(n)];if(own)return own;const k=t.includes('areal')?'areal':t.includes('reguenga')?'reguenga':(/\bast\b|santo tirso/.test(t)?'ast':(t.includes('rebord')?'rebordoes':''));return k&&OPPL[k]||''}
+/* emblemas importados: tira o fundo liso (branco ou outra cor) à volta do logo, a partir das margens; feito em memória, uma vez por emblema */
+const CLEANL={},CLEANING={};let cleanT=null;
+function cleanLogo(src){return new Promise(res=>{const im=new Image();im.onload=()=>{try{
+  const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0);
+  const d=x.getImageData(0,0,W,H),a=d.data,N=W*H,seen=new Uint8Array(N),q=new Int32Array(N);let h=0,t=0;
+  const tr=p=>a[p*4+3]<160;
+  /* 1) zona transparente ligada às margens e cor mais comum logo a seguir a ela (ou nas margens) */
+  const push=p=>{if(!seen[p]){seen[p]=1;q[t++]=p}};
+  for(let X=0;X<W;X++){push(X);push((H-1)*W+X)}for(let Y=0;Y<H;Y++){push(Y*W);push(Y*W+W-1)}
+  const cnt=new Map(),add=p=>{const i=p*4,k=(a[i]>>4)<<8|(a[i+1]>>4)<<4|(a[i+2]>>4);cnt.set(k,(cnt.get(k)||0)+1)};
+  const nb=p=>{const X=p%W,Y=(p-X)/W,r=[];if(X>0)r.push(p-1);if(X<W-1)r.push(p+1);if(Y>0)r.push(p-W);if(Y<H-1)r.push(p+W);return r};
+  while(h<t){const p=q[h++];if(!tr(p)){add(p);continue}nb(p).forEach(push)}
+  if(!cnt.size){res(src);return}
+  let bk=0,bv=0;cnt.forEach((v,k)=>{if(v>bv){bv=v;bk=k}});
+  /* cor média dos píxeis desse grupo */
+  let R=0,G=0,B=0,n=0;for(let p=0;p<N;p++){if(!seen[p]||tr(p))continue;const i=p*4;if(((a[i]>>4)<<8|(a[i+1]>>4)<<4|(a[i+2]>>4))===bk){R+=a[i];G+=a[i+1];B+=a[i+2];n++}}
+  if(!n){res(src);return}R/=n;G/=n;B/=n;
+  const dist=p=>{const i=p*4;return Math.abs(a[i]-R)+Math.abs(a[i+1]-G)+Math.abs(a[i+2]-B)};
+  /* 2) apaga tudo o que, a partir das margens, é transparente ou da cor do fundo */
+  seen.fill(0);h=t=0;for(let X=0;X<W;X++){push(X);push((H-1)*W+X)}for(let Y=0;Y<H;Y++){push(Y*W);push(Y*W+W-1)}
+  const gone=new Uint8Array(N);let removed=0;
+  while(h<t){const p=q[h++];if(tr(p)||dist(p)<75){gone[p]=1;if(!tr(p))removed++;a[p*4+3]=0;nb(p).forEach(push)}}
+  if(removed<N*.02){res(src);return}
+  /* 3) suaviza a orla */
+  for(let p=0;p<N;p++){if(gone[p])continue;if(nb(p).some(o=>gone[o])){const dd=dist(p);if(dd<150)a[p*4+3]=Math.min(a[p*4+3],Math.round(dd/150*255))}}
+  x.putImageData(d,0,0);res(c.toDataURL('image/png'))}catch(e){res(src)}};im.onerror=()=>res(src);im.src=src})}
+function cleanFor(key,src){if(CLEANL[key]&&CLEANL[key].src===src)return CLEANL[key].out;
+  if(CLEANING[key]!==src){CLEANING[key]=src;cleanLogo(src).then(out=>{CLEANL[key]={src,out};clearTimeout(cleanT);cleanT=setTimeout(renderAll,60)})}
+  return src}
+function oppLogo(n){const t=norm(n);const own=n&&PH[tkey(n)];if(own)return cleanFor(tkey(n),own);const k=t.includes('areal')?'areal':t.includes('reguenga')?'reguenga':(/\bast\b|santo tirso/.test(t)?'ast':(t.includes('rebord')?'rebordoes':''));return k&&OPPL[k]||''}
 const ml=n=>{const l=oppLogo(n);return l?`<img class="ml" src="${esc(l)}" alt="">`:''};
 const mlR=()=>(LOGO||DEFLOGO)?`<img class="ml" src="${esc(LOGO||DEFLOGO)}" alt="">`:'';
 function renderCrest(){$('#crestBtn').innerHTML=crestHTML()}
