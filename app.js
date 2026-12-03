@@ -3,7 +3,7 @@
 /* ================= DADOS ================= */
 const POS=['Guarda-redes','Fixo','Ala','Pivô','Universal'];
 const ETYPES={Treino:'#2fbf71',Jantar:'#f2c14e','Reunião':'#6f97ff',Outro:'#c9b3ff'};const ecol=t=>ETYPES[t]||'#c9b3ff';
-const EVT={golo:'Golo',assist:'Assistência',amarelo:'Cartão amarelo',vermelho:'Cartão vermelho'};
+const EVT={golo:'Golo',assist:'Assistência',amarelo:'Cartão amarelo',vermelho:'Cartão vermelho',falta:'Falta'};
 /* os dados (plantel, jogos, fotos) estão só na base de dados, protegidos pelo login */
 const DEFAULT={v:1,players:[],games:[],plays:[],agenda:[],seasons:[]};
 
@@ -366,13 +366,13 @@ function seasonModal(){$('#md').onclick=null;const have=new Set(S.seasons.map(x=
 
 /* ================= ESTATÍSTICAS ================= */
 function stats(){
-  const P={};S.players.forEach(p=>P[p.id]={j:0,g:0,a:0,am:0,vm:0});
+  const P={};S.players.forEach(p=>P[p.id]={j:0,g:0,a:0,am:0,vm:0,f:0});
   const T={j:0,v:0,e:0,d:0,gm:0,gs:0,pts:0,semM:0};
   doneGames().forEach(g=>{
     const gf=+g.gf||0,ga=+g.ga||0;T.j++;T.gm+=gf;T.gs+=ga;
     const r=resL({gf,ga});if(r==='V'){T.v++;T.pts+=3}else if(r==='E'){T.e++;T.pts++}else T.d++;
     g.squad.forEach(id=>{if(P[id])P[id].j++});
-    let gl=0;g.events.forEach(e=>{const x=P[e.p];if(e.t==='golo')gl++;if(!x)return;if(e.t==='golo')x.g++;if(e.t==='assist')x.a++;if(e.t==='amarelo')x.am++;if(e.t==='vermelho')x.vm++});
+    let gl=0;g.events.forEach(e=>{const x=P[e.p];if(e.t==='golo')gl++;if(!x)return;if(e.t==='golo')x.g++;if(e.t==='assist')x.a++;if(e.t==='amarelo')x.am++;if(e.t==='vermelho')x.vm++;if(e.t==='falta')x.f++});
     T.semM+=Math.max(0,gf-gl);
   });
   return {P,T};
@@ -382,7 +382,9 @@ function avatar(p,cls){const s=ph(p.id);return `<span class="av ${cls||''}">${s?
 /* ================= EMBLEMA ================= */
 const CREST=`<svg viewBox="0 0 100 114" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><clipPath id="sh"><path d="M50 4 94 16v38c0 28-19 46-44 56C25 100 6 82 6 54V16z"/></clipPath></defs><g clip-path="url(#sh)"><rect width="100" height="114" fill="#0b2366"/><path d="M0 0h100v40L0 74z" fill="#e2243a"/><path d="M0 74 100 40v10L0 84z" fill="#fff"/></g><path d="M50 4 94 16v38c0 28-19 46-44 56C25 100 6 82 6 54V16z" fill="none" stroke="#fff" stroke-width="5"/><text x="50" y="38" text-anchor="middle" font-family="Montserrat,sans-serif" font-weight="900" font-size="23" fill="#fff">FCR</text><circle cx="50" cy="86" r="8" fill="#fff"/><path d="M50 80l4 3-1.5 4.5h-5L46 83z" fill="#0b2366"/></svg>`;
 const crestHTML=()=>(LOGO||DEFLOGO)?`<img src="${esc(LOGO||DEFLOGO)}" alt="Emblema FC Rebordões">`:CREST;
-function oppLogo(n){const t=norm(n);const k=t.includes('areal')?'areal':t.includes('reguenga')?'reguenga':(/\bast\b|santo tirso/.test(t)?'ast':(t.includes('rebord')?'rebordoes':''));return k&&OPPL[k]||''}
+/* emblemas importados (ex.: do Copa Fácil) ficam guardados como fotos 'tm_<nome da equipa>' */
+const tkey=n=>'tm_'+norm(n).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50);
+function oppLogo(n){const t=norm(n);const own=n&&PH[tkey(n)];if(own)return own;const k=t.includes('areal')?'areal':t.includes('reguenga')?'reguenga':(/\bast\b|santo tirso/.test(t)?'ast':(t.includes('rebord')?'rebordoes':''));return k&&OPPL[k]||''}
 const ml=n=>{const l=oppLogo(n);return l?`<img class="ml" src="${esc(l)}" alt="">`:''};
 const mlR=()=>(LOGO||DEFLOGO)?`<img class="ml" src="${esc(LOGO||DEFLOGO)}" alt="">`:'';
 function renderCrest(){$('#crestBtn').innerHTML=crestHTML()}
@@ -571,8 +573,8 @@ function gameModal(id,date){$('#md').onclick=null;
   <label class="f">Estado<select id="gSt"><option value="sched" ${g.status!=='done'?'selected':''}>Agendado</option><option value="done" ${g.status==='done'?'selected':''}>Realizado</option></select></label>
   <label class="f">Casa / fora<select id="gWh"><option value="">—</option>${['Casa','Fora','Neutro'].map(o=>`<option ${o===g.where?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Golos FC Rebordões<input type="number" id="gGf" min="0" value="${g.gf==null?'':esc(g.gf)}"></label><label class="f">Golos adversário<input type="number" id="gGa" min="0" value="${g.ga==null?'':esc(g.ga)}"></label></div>
-  <div class="h3" style="margin-top:16px">Golos, assistências e cartões</div><div id="gEv">${evRows()}</div>
-  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-add="golo">+ Golo</button><button class="btn sm" data-add="assist">+ Assistência</button><button class="btn sm" data-add="amarelo"><i class="cardY"></i>Amarelo</button><button class="btn sm" data-add="vermelho"><i class="cardR"></i>Vermelho</button></div>
+  <div class="h3" style="margin-top:16px">Golos, assistências, cartões e faltas</div><div id="gEv">${evRows()}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-add="golo">+ Golo</button><button class="btn sm" data-add="assist">+ Assistência</button><button class="btn sm" data-add="amarelo"><i class="cardY"></i>Amarelo</button><button class="btn sm" data-add="vermelho"><i class="cardR"></i>Vermelho</button><button class="btn sm" data-add="falta">+ Falta</button></div>
   <div class="h3" style="margin-top:16px">Convocadas <button class="btn sm ghost" id="gAll">Todas</button></div>
   <div class="chk" id="gSq">${sortedP.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${g.squad.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}</div>
   <div class="mact"><button class="btn red" id="gSave">Guardar</button><button class="btn ghost" id="gCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="gDel">Apagar jogo</button>':''}</div>`);
@@ -603,10 +605,10 @@ function renderStats(){
   bars('g','#barG');bars('a','#barA');
   const dc=rows.filter(x=>x.am+x.vm>0).sort((a,b)=>(b.vm*2+b.am)-(a.vm*2+a.am));
   $('#barC').innerHTML=dc.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span><i class="cardY"></i>${x.am} &nbsp;<i class="cardR"></i>${x.vm}</span></div>`).join('')||'<p class="muted">Nenhum cartão registado. Boa!</p>';
-  const cols=[['name','Jogadora'],['num','Nº'],['pos','Posição'],['j','J'],['g','Golos'],['a','Assist.'],['gj','G/J'],['am','Amarelos'],['vm','Vermelhos']];
+  const cols=[['name','Jogadora'],['num','Nº'],['pos','Posição'],['j','J'],['g','Golos'],['a','Assist.'],['gj','G/J'],['am','Amarelos'],['vm','Vermelhos'],['f','Faltas']];
   rows.forEach(r=>{r.name=r.p.name;r.num=+r.p.num||0;r.pos=r.p.pos||'';r.gj=r.j?r.g/r.j:0});
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):x-y)*sortD||b.g-a.g});
-  $('#statTable').innerHTML=`<thead><tr>${cols.map(([k,l],i)=>`<th data-k="${k}" class="${i>2?'r':''}">${l}${sortK===k?(sortD<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td class="pl">${avatar(r.p)}${esc(r.p.name)}${r.p.cap?' <span class="chip gold">C</span>':''}</td><td data-l="Nº">${esc(r.p.num||'—')}</td><td data-l="Posição">${esc(r.p.pos||'—')}</td><td class="r" data-l="Jogos">${r.j}</td><td class="r" data-l="Golos">${r.g}</td><td class="r" data-l="Assist.">${r.a}</td><td class="r" data-l="G/J">${r.j?r.gj.toFixed(2).replace('.',','):'—'}</td><td class="r" data-l="Amarelos">${r.am}</td><td class="r" data-l="Vermelhos">${r.vm}</td></tr>`).join('')}</tbody>`;
+  $('#statTable').innerHTML=`<thead><tr>${cols.map(([k,l],i)=>`<th data-k="${k}" class="${i>2?'r':''}">${l}${sortK===k?(sortD<0?' ↓':' ↑'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr><td class="pl">${avatar(r.p)}${esc(r.p.name)}${r.p.cap?' <span class="chip gold">C</span>':''}</td><td data-l="Nº">${esc(r.p.num||'—')}</td><td data-l="Posição">${esc(r.p.pos||'—')}</td><td class="r" data-l="Jogos">${r.j}</td><td class="r" data-l="Golos">${r.g}</td><td class="r" data-l="Assist.">${r.a}</td><td class="r" data-l="G/J">${r.j?r.gj.toFixed(2).replace('.',','):'—'}</td><td class="r" data-l="Amarelos">${r.am}</td><td class="r" data-l="Vermelhos">${r.vm}</td><td class="r" data-l="Faltas">${r.f}</td></tr>`).join('')}</tbody>`;
   const notes=[];if(T.semM)notes.push(`${T.semM} ${T.semM===1?'golo da equipa ainda não tem':'golos da equipa ainda não têm'} marcadora registada (por exemplo, o 3-3 com o AR Areal).`);
   if(!S.games.some(g=>g.squad.length))notes.push('A coluna J (jogos) conta as convocatórias: marca as convocadas em cada jogo para a preencher.');
   $('#statNote').textContent=notes.join(' ');
@@ -1149,6 +1151,69 @@ $('#installBtn').addEventListener('click',async()=>{const st=$('#installBtn').da
   <div class="h3">No Android</div><p class="muted" style="margin-top:0">Abre o link no Chrome, carrega no menu <b>⋮</b> e depois em <b>Adicionar ao ecrã principal</b>.</p>
   <p class="note">Em todos os casos os dados são os mesmos: o que gravas num aparelho aparece nos outros.</p>
   <div class="mact"><button class="btn red" id="iOk">Percebi</button></div>`);$('#iOk').onclick=closeM});
+/* ================= IMPORTAR DO COPA FÁCIL =================
+   A página do Copa Fácil, aberta noutro separador, abre a app com ?importar=copafacil e envia os dados por postMessage.
+   Só se aceitam mensagens dessa origem, só para quem pode editar, e tudo é limpo antes de entrar. Nada é gravado sem carregar em "Importar". */
+const IMP_ORIGIN='https://copafacil.com';
+const IMPQ=(()=>{try{return new URLSearchParams(location.search).get('importar')==='copafacil'}catch(e){return false}})();
+const okImg=v=>typeof v==='string'&&v.length<400000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+function cleanImport(d){if(!d||typeof d!=='object'||d.kind!=='fcr-import')return null;
+  const sea=/^\d{4}$/.test(String(d.season))?String(d.season):null;if(!sea)return null;
+  const n0=v=>Math.max(0,Math.min(999,Math.round(+v)||0));
+  const players=(Array.isArray(d.players)?d.players:[]).slice(0,60).map(p=>({name:cStr(p&&p.name,60).trim(),gk:!!(p&&p.gk),photo:p&&okImg(p.photo)?p.photo:'',st:{j:n0(p&&p.j),g:n0(p&&p.g),a:n0(p&&p.a),am:n0(p&&p.am),vm:n0(p&&p.vm),f:n0(p&&p.f)}})).filter(p=>p.name);
+  const names=new Set(players.map(p=>p.name));
+  const DT=/^\d{4}-\d{2}-\d{2}$/,TM=/^\d{2}:\d{2}$/;
+  const games=(Array.isArray(d.games)?d.games:[]).slice(0,80).map(g=>g&&typeof g==='object'?{date:DT.test(g.date)?g.date:'',time:TM.test(g.time)?g.time:'',opp:cStr(g.opp,60).trim(),venue:cStr(g.venue,80).trim(),where:['Casa','Fora','Neutro'].includes(g.where)?g.where:'',gf:n0(g.gf),ga:n0(g.ga),note:cStr(g.note,120),
+    squad:[...new Set((Array.isArray(g.squad)?g.squad:[]).map(x=>cStr(x,60)).filter(x=>names.has(x)))],
+    events:(Array.isArray(g.events)?g.events:[]).slice(0,80).filter(e=>e&&EVT[e.t]&&names.has(e.p)).map(e=>({t:e.t,p:cStr(e.p,60),m:''}))}:null).filter(g=>g&&g.date&&g.opp);
+  const logos={};if(d.logos&&typeof d.logos==='object')Object.keys(d.logos).slice(0,40).forEach(k=>{if(okImg(d.logos[k]))logos[cStr(k,60)]=d.logos[k]});
+  return {season:sea,comp:cStr(d.comp,60).trim(),source:cStr(d.source,120),players,games,logos}}
+/* palpite: mesmo nome, ou todas as palavras do nome da app estão no nome do Copa Fácil ("Salgado" -> "Sara Salgado"); se dois nomes apontam para a mesma jogadora, não se adivinha */
+function impGuess(players){const c=players.map(a=>{const n=norm(a.name),w=n.split(/\s+/);
+    const ex=S.players.filter(p=>norm(p.name)===n);if(ex.length===1)return ex[0].id;
+    const m=S.players.filter(p=>{const q=norm(p.name).split(/\s+/).filter(Boolean);return q.length&&q.every(x=>w.includes(x))});return m.length===1?m[0].id:''});
+  return c.map((id,i)=>id&&c.filter(x=>x===id).length>1&&norm(S.players.find(p=>p.id===id).name)!==norm(players[i].name)?'':id)}
+function impModal(d){$('#md').onclick=null;const guess=impGuess(d.players);
+  const opts=sel=>'<option value="">+ Nova jogadora</option>'+S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}</option>`).join('');
+  const gl=d.games.reduce((s,g)=>s+g.gf,0),ev=d.games.reduce((s,g)=>s+g.events.filter(e=>e.t==='golo').length,0);
+  openM(`<h3>Importar do Copa Fácil</h3>
+  <p class="muted" style="margin-top:0">Época ${seaLabel(d.season)}${d.comp?' · '+esc(d.comp):''} · ${d.players.length} atletas · ${d.games.length} jogos${Object.keys(d.logos).length?' · '+Object.keys(d.logos).length+' emblemas':''}</p>
+  <div class="h3">Quem é quem na app?</div>
+  <div id="impP" style="display:grid;gap:8px">${d.players.map((a,i)=>`<div class="mini" style="gap:10px"><span class="av">${a.photo?`<img src="${a.photo}" alt="">`:esc(ini(a.name))}</span><span class="n">${esc(a.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${a.st.j} jogos · ${a.st.g} golos${a.gk?' · Guarda-redes':''}</span></span><select data-i="${i}" style="max-width:46%">${opts(guess[i])}</select></div>`).join('')}</div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="impPh"> Usar as fotos do Copa Fácil também nas jogadoras que já têm foto</label>
+  <p class="note">Os jogos ficam na época ${seaLabel(d.season)} com o resultado, quem esteve presente e quem marcou. Um jogo que já exista no mesmo dia contra a mesma equipa é atualizado, não duplicado.${gl>ev?` ${gl-ev} ${gl-ev===1?'golo não tem':'golos não têm'} marcadora no Copa Fácil e ${gl-ev===1?'fica':'ficam'} sem marcadora.`:''}</p>
+  <div class="mact"><button class="btn red" id="impGo">Importar</button><button class="btn ghost" id="impX">Cancelar</button></div>`);
+  $('#impX').onclick=()=>{closeM();impDone()};
+  $('#impGo').onclick=()=>{if(isRO()){roBlock();return}
+    const map={};$$('#impP select').forEach(s=>{map[d.players[+s.dataset.i].name]=s.value});
+    const used=Object.values(map).filter(Boolean);if(new Set(used).size!==used.length){toast('Há duas atletas associadas à mesma jogadora da app. Corrige antes de importar.');return}
+    try{impApply(d,map,$('#impPh').checked)}catch(err){toast('Erro ao importar: '+err.message)}}}
+function impApply(d,map,replacePh){const sea=d.season;
+  if(!S.seasons.some(x=>x.id===sea))S.seasons.push({id:sea,comp:d.comp});
+  const so=S.seasons.find(x=>x.id===sea);if(!so.comp&&d.comp)so.comp=d.comp;S.seasons.sort((a,b)=>b.id.localeCompare(a.id));
+  const pid={};let novas=0,fotos=0;
+  d.players.forEach(a=>{let p=map[a.name]&&pl(map[a.name]);
+    if(!p){p={id:uid('p'),name:a.name,num:'',pos:a.gk?'Guarda-redes':'',status:'',from:'',cap:false,notes:'',sea:[sea]};S.players.push(p);novas++}
+    if(!Array.isArray(p.sea))p.sea=[];if(!p.sea.includes(sea))p.sea.push(sea);
+    if(a.gk&&!p.pos)p.pos='Guarda-redes';
+    pid[a.name]=p.id;
+    if(a.photo&&(replacePh||!ph(p.id))){savePhoto(p.id,a.photo);fotos++}});
+  Object.keys(d.logos).forEach(n=>{const k=tkey(n);if(PH[k]!==d.logos[n])savePhoto(k,d.logos[n])});
+  let novos=0,atual=0;
+  d.games.forEach(g=>{const ex=S.games.find(x=>x.date===g.date&&(x.src==='copafacil'||norm(x.opp)===norm(g.opp)));
+    const o={id:ex?ex.id:uid('g'),date:g.date,time:g.time,opp:g.opp,venue:g.venue,comp:(ex&&ex.comp)||so.comp||d.comp,where:g.where,status:'done',gf:g.gf,ga:g.ga,
+      events:g.events.map(e=>({t:e.t,p:pid[e.p],m:''})).filter(e=>e.p),squad:g.squad.map(n=>pid[n]).filter(Boolean),src:'copafacil'};
+    if(g.note)o.note=g.note;
+    if(ex){Object.assign(ex,o);atual++}else{S.games.push(o);novos++}});
+  save(true);closeM();goSeason(sea);renderAll();impDone();
+  toast(`Época ${seaLabel(sea)}: ${novos} jogos novos, ${atual} atualizados, ${novas} jogadoras novas, ${fotos} fotos`)}
+function impDone(){try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}}
+if(IMPQ){let got=false;
+  window.addEventListener('message',e=>{if(e.origin!==IMP_ORIGIN||got)return;const d=cleanImport(e.data);if(!d)return;
+    const go=()=>{if(!loaded||!ROLE&&useAuth())return setTimeout(go,500);if(isRO()){toast('Só a equipa técnica pode importar dados.');return}got=true;impModal(d)};go()});
+  const ping=setInterval(()=>{if(got){clearInterval(ping);return}if(loaded&&window.opener)try{window.opener.postMessage({kind:'fcr-ready'},IMP_ORIGIN)}catch(e){}},1000);
+  setTimeout(()=>clearInterval(ping),300000)}
+
 /* ================= ROUTER ================= */
 const VIEWS=['inicio','plantel','jogos','estatisticas','tatica'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';
