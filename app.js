@@ -367,7 +367,7 @@ const nm2=p=>p.first!=null?(p.last||''):String(p.name||'').trim().split(/\s+/).s
 const SPall=()=>S.players.filter(p=>(p.sea||['2627']).includes(selSea()));
 const SP=()=>SPall().filter(p=>!isStaff(p));
 function renderSeason(){const sel=$('#seasonSel');if(!sel)return;const cur=selSea();
-  sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__new">+ Nova época…</option>');
+  sel.innerHTML=S.seasons.map(x=>`<option value="${x.id}" ${x.id===cur?'selected':''}>${esc(x.comp||'Época '+seaLabel(x.id))}</option>`).join('')+(isRO()?'':'<option value="__ren">✎ Mudar o nome desta época…</option><option value="__new">+ Nova época…</option>');
   sel.title='Época: '+seaLabel(cur)}
 function goSeason(id){SEL=id;try{localStorage.setItem('fcr-season',id)}catch(e){}
   calM=calFor(id);renderAll()}
@@ -555,7 +555,15 @@ function playerModal(id){$('#md').onclick=null;
 }
 
 /* ================= JOGOS ================= */
-$('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal();return}goSeason(v)};
+$('#seasonSel').onchange=e=>{const v=e.target.value;if(v==='__new'){seasonModal();return}if(v==='__ren'){renameSeason();return}goSeason(v)};
+/* mudar o nome de uma época: os jogos dessa época que tinham o nome antigo como competição passam a ter o novo */
+function renameSeason(){if(isRO()){roBlock();renderSeason();return}$('#md').onclick=null;const id=selSea(),so=seaObj(id),old=so.comp;
+  openM(`<h3>Nome da época</h3><div class="fg"><label class="f w">Nome<input type="text" id="rnN" maxlength="60" value="${esc(old)}" placeholder="Época ${seaLabel(id)}"></label></div>
+  <p class="note">Aparece no seletor do topo, nos jogos desta época e nas partilhas.</p>
+  <div class="mact"><button class="btn red" id="rnS">Guardar</button><button class="btn ghost" id="rnX">Cancelar</button></div>`);
+  $('#rnX').onclick=()=>{closeM();renderSeason()};
+  $('#rnS').onclick=()=>{const n=$('#rnN').value.trim().slice(0,60);const o=S.seasons.find(x=>x.id===id);if(!o){closeM();return}o.comp=n;
+    if(n)S.games.forEach(g=>{if(gSeaOf(g)===id&&(!g.comp||g.comp===old))g.comp=n});save(true);closeM();renderAll();toast('Nome da época guardado')}}
 let calM=(()=>{const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d.getFullYear(),m:d.getMonth()}})();
 function renderGames(){
   /* se o mês do calendário não pertence à época escolhida (ex.: ao abrir a app noutra época), salta para essa época */
