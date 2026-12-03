@@ -548,7 +548,10 @@ let calM=(()=>{const n=upcoming()[0];const d=n?pd(n.date):new Date();return {y:d
 function renderGames(){
   /* se o mês do calendário não pertence à época escolhida (ex.: ao abrir a app noutra época), salta para essa época */
   if(seasonOf(calKey(calM.y,calM.m))!==selSea())calM=calFor(selSea());
-  const {y,m}=calM;$('#calTitle').textContent=MESL[m]+' '+y;
+  const {y,m}=calM;
+  /* escolher mês e ano diretamente (as setas continuam a funcionar) */
+  const yrs=[...new Set(S.seasons.flatMap(x=>[2000+ +x.id.slice(0,2),2001+ +x.id.slice(0,2)]))].sort();
+  $('#calTitle').innerHTML=`<select id="calMes" class="calsel" aria-label="Mês">${MESL.map((n,i)=>`<option value="${i}" ${i===m?'selected':''}>${n}</option>`).join('')}</select><select id="calAno" class="calsel" aria-label="Ano">${yrs.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select>`;
   const first=new Date(y,m,1),start=(first.getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   let h=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<span class="dn">${d}</span>`).join('');
   for(let i=0;i<42;i++){const d=new Date(y,m,1-start+i);if(i>=35&&d.getMonth()!==m&&i%7===0)break;
@@ -569,6 +572,9 @@ function renderGames(){
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(item).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(eitem).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
+$('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('#calMes').value,sea=seasonOf(calKey(y,m));
+  if(!S.seasons.some(x=>x.id===sea)){toast('Não há época '+seaLabel(sea)+' na app.');renderGames();return}
+  if(sea!==selSea())goSeason(sea);calM={y,m};renderAll()});
 const calKey=(y,m)=>y+'-'+String(m+1).padStart(2,'0')+'-15';
 $('#calPrev').onclick=()=>{let y=calM.y,m=calM.m-1;if(m<0){m=11;y--}if(seasonOf(calKey(y,m))!==selSea())return toast('Início da época '+seaLabel(selSea()));calM={y,m};renderGames()};
 $('#calNext').onclick=()=>{let y=calM.y,m=calM.m+1;if(m>11){m=0;y++}if(seasonOf(calKey(y,m))!==selSea())return toast('Fim da época '+seaLabel(selSea()));calM={y,m};renderGames()};
