@@ -582,7 +582,7 @@ $('#statTable').addEventListener('click',e=>{const th=e.target.closest('th');if(
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 async function postFonts(){try{await Promise.all(['900 40px Montserrat','700 40px Montserrat','600 40px Montserrat','800 40px "Barlow Condensed"','700 40px "Barlow Condensed"','600 40px "Barlow Condensed"'].map(f=>document.fonts.load(f)))}catch(e){}}
 const BC=(w,s)=>`${w} ${s}px "Barlow Condensed", Montserrat, sans-serif`, MO=(w,s)=>`${w} ${s}px Montserrat, sans-serif`;
-function fitTxt(x,t,maxW,size,w,fam){let s=size;for(;s>18;s-=2){x.font=fam(w,s);if(x.measureText(t).width<=maxW)break}return s}
+function fitTxt(x,t,maxW,size,w,fam){let s=size;x.font=fam(w,s);while(s>12&&x.measureText(t).width>maxW){s-=1;x.font=fam(w,s)}return s}
 function cover(x,img,dx,dy,dw,dh){const r=Math.max(dw/img.width,dh/img.height),sw=dw/r,sh=dh/r;x.drawImage(img,(img.width-sw)/2,(img.height-sh)/2,sw,sh,dx,dy,dw,dh)}
 function rrect(x,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h)}
 function postBg(x,W,H){const g=x.createLinearGradient(0,0,W*.4,H);g.addColorStop(0,'#0d2a78');g.addColorStop(.55,'#0a1d55');g.addColorStop(1,'#050d2a');x.fillStyle=g;x.fillRect(0,0,W,H);
