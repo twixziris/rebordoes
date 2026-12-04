@@ -95,3 +95,11 @@ grant usage on schema public to service_role;
 grant select, delete on public.push_subs to service_role;
 grant select on public.members to service_role;
 grant select on public.docs to service_role;
+
+-- 6) Mais administradores (ex.: o presidente): o admin pode criar contas de administrador e promover alguém a administrador
+alter table public.invites drop constraint if exists invites_role_check;
+alter table public.invites add constraint invites_role_check check (role in ('admin','tecnica','jogadora'));
+drop policy if exists "membros alterar" on public.members;
+create policy "membros alterar" on public.members for update to authenticated
+  using (public.my_role() = 'admin' and role <> 'admin')
+  with check (public.my_role() = 'admin' and role in ('admin','tecnica','jogadora'));

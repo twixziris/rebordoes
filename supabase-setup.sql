@@ -27,7 +27,7 @@ create table if not exists public.members (
 create table if not exists public.invites (
   email text primary key,
   name text not null default '',
-  role text not null check (role in ('tecnica','jogadora')),
+  role text not null check (role in ('admin','tecnica','jogadora')),
   created_at timestamptz not null default now()
 );
 
@@ -115,7 +115,7 @@ create policy "membros ler" on public.members for select to authenticated
 -- o admin muda papéis e remove acessos, mas não mexe em admins (nem em si próprio)
 create policy "membros alterar" on public.members for update to authenticated
   using (public.my_role() = 'admin' and role <> 'admin')
-  with check (public.my_role() = 'admin' and role in ('tecnica','jogadora'));
+  with check (public.my_role() = 'admin' and role in ('admin','tecnica','jogadora'));
 create policy "membros apagar" on public.members for delete to authenticated
   using (public.my_role() = 'admin' and role <> 'admin');
 

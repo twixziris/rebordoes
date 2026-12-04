@@ -3,7 +3,7 @@
 /* ================= DADOS ================= */
 const POS=['Guarda-redes','Fixo','Ala','Pivô','Universal'];
 /* categorias da equipa técnica e staff: não contam nas estatísticas, convocatórias nem no quadro tático */
-const STAFF=['Treinador','Treinador adjunto','Diretor','Delegado','Massagista'];
+const STAFF=['Presidente','Treinador','Treinador adjunto','Diretor','Delegado','Massagista'];
 const isStaff=p=>STAFF.includes(p.role);
 const ETYPES={Treino:'#2fbf71',Jantar:'#f2c14e','Reunião':'#6f97ff',Outro:'#c9b3ff'};const ecol=t=>ETYPES[t]||'#c9b3ff';
 const EVT={golo:'Golo',assist:'Assistência',amarelo:'Cartão amarelo',vermelho:'Cartão vermelho',falta:'Falta'};
@@ -161,7 +161,8 @@ async function usersModal(){
   try{[mem,inv]=await Promise.all([rest('/members?select=user_id,email,name,role,jogadora&order=created_at').catch(e=>{hasJ=false;return rest('/members?select=user_id,email,name,role&order=created_at')}),rest('/invites?select=email,name,role&order=created_at')])}
   catch(e){openM(`<h3>Contas da equipa</h3><p class="lgerr">Não foi possível carregar as contas (${esc(e.message)}). Confirma que correste o supabase-setup.sql novo no Supabase.</p><div class="mact"><button class="btn ghost" id="uBack">Voltar</button></div>`,true);$('#uBack').onclick=acctModal;return}
   const me=AUTH.user&&AUTH.user.id;
-  const sel=(r,attr)=>`<select ${attr} aria-label="Papel"><option value="tecnica" ${r==='tecnica'?'selected':''}>Equipa técnica (altera)</option><option value="jogadora" ${r==='jogadora'?'selected':''}>Jogadora (só vê)</option></select>`;
+  /* Administrador: pode tudo, incluindo gerir contas (ex.: presidente) */
+  const sel=(r,attr)=>`<select ${attr} aria-label="Papel"><option value="admin" ${r==='admin'?'selected':''}>Administrador (pode tudo)</option><option value="tecnica" ${r==='tecnica'?'selected':''}>Equipa técnica (altera)</option><option value="jogadora" ${r==='jogadora'?'selected':''}>Jogadora (só vê)</option></select>`;
   /* qualquer pessoa do plantel, atletas e equipa técnica, pode ter a conta ligada à sua ficha (para responder se vai e receber avisos) */
   const plist=S.players.slice().sort((a,b)=>isStaff(a)-isStaff(b)||String(a.name).localeCompare(String(b.name)));
   const jsel=m=>hasJ&&(m.role!=='admin'||m.user_id===me)?`<select class="usel" data-uj="${esc(m.user_id)}" aria-label="Jogadora ligada a esta conta"><option value="">— sem ficha no plantel —</option>${plist.map(p=>`<option value="${esc(p.id)}" ${m.jogadora===p.id?'selected':''}>${isStaff(p)?`${esc(p.name)} (${esc(p.role)})`:'É a '+esc(p.name)}</option>`).join('')}</select>`:'';
