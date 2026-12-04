@@ -89,3 +89,9 @@ drop policy if exists "membros ligar a minha ficha" on public.members;
 create policy "membros ligar a minha ficha" on public.members for update to authenticated
   using (user_id = auth.uid() and public.my_role() = 'admin')
   with check (user_id = auth.uid() and role = 'admin');
+
+-- 5) A função "notificar" usa a chave de serviço: precisa de ler as inscrições, os membros e o estado da app
+grant usage on schema public to service_role;
+grant select, delete on public.push_subs to service_role;
+grant select on public.members to service_role;
+grant select on public.docs to service_role;

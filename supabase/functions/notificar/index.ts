@@ -24,7 +24,8 @@ const cors = (o: string | null) => ({
 const db = (path: string, init: RequestInit = {}) =>
   fetch(URL_ + "/rest/v1" + path, {
     ...init,
-    headers: { apikey: SRK, Authorization: "Bearer " + SRK, "Content-Type": "application/json", ...(init.headers || {}) },
+    // chaves novas (sb_secret_...) vão só no apikey; as antigas (JWT) também no Authorization
+    headers: { apikey: SRK, ...(SRK.startsWith("eyJ") ? { Authorization: "Bearer " + SRK } : {}), "Content-Type": "application/json", ...(init.headers || {}) },
   });
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
@@ -32,6 +33,7 @@ async function sendAll(msg: { title: string; body: string; url: string; tag: str
   // soUser: só os telemóveis dessa conta (notificação de teste)
   const r = await db("/push_subs?select=endpoint,sub" + (soUser ? "&user_id=eq." + encodeURIComponent(soUser) : ""));
   const subs: { endpoint: string; sub: webpush.PushSubscription }[] = r.ok ? await r.json() : [];
+  const erroBd = r.ok ? null : r.status + " " + (await r.text()).slice(0, 160);
   let ok = 0;
   await Promise.all(subs.map(async (s) => {
     try {
@@ -42,7 +44,7 @@ async function sendAll(msg: { title: string; body: string; url: string; tag: str
       if (st === 404 || st === 410) await db("/push_subs?endpoint=eq." + encodeURIComponent(s.endpoint), { method: "DELETE" });
     }
   }));
-  return { enviados: ok, total: subs.length };
+  return erroBd ? { enviados: ok, total: subs.length, erro_bd: erroBd } : { enviados: ok, total: subs.length };
 }
 
 // dia de hoje em Portugal (AAAA-MM-DD); dias = 1 dá o dia de amanhã
@@ -118,7 +120,9 @@ Deno.serve(async (req) => {
   const u = await fetch(URL_ + "/auth/v1/user", { headers: { apikey: SRK, Authorization: auth } });
   if (!u.ok) return out({ erro: "sem sessão" }, 401);
   const uid = (await u.json()).id;
-  const m = await db("/members?select=role&user_id=eq." + encodeURIComponent(uid));
+  // papel lido com a sessão da própria pessoa (pode ler a sua linha); se falhar, com a chave de serviço
+  let m = await fetch(URL_ + "/rest/v1/members?select=role&user_id=eq." + encodeURIComponent(uid), { headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY") || SRK, Authorization: auth } });
+  if (!m.ok) m = await db("/members?select=role&user_id=eq." + encodeURIComponent(uid));
   const role = m.ok ? (await m.json())[0]?.role : null;
   if (role !== "admin" && role !== "tecnica") return out({ erro: "sem acesso" }, 403);
   if (body.teste === true) {
