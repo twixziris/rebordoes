@@ -1616,11 +1616,12 @@ async function drawResultPost(x,g,pid,bgImg){const W=1080,H=1350;
   else{posterBg(x,W,H);await drawAthlete(x,pid,W/2,H-330,760);bottomFade(x,W,H,600,.95)}
   const r=resL(g),tt=r==='V'?'VITÓRIA':r==='E'?'EMPATE':'DERROTA';
   TX(x,tt,W/2,104,MOF(900,110),'#fff',bgImg?0:0);x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-90,170,180,6);
-  const by=980;TX(x,'RESULTADO FINAL',W/2,by-34,MOF(700,24),'rgb(200,212,240)');
+  /* bloco do resultado mais acima para os patrocinadores terem o mesmo tamanho do cartaz de dia de jogo */
+  const by=890;TX(x,'RESULTADO FINAL',W/2,by-34,MOF(700,24),'rgb(200,212,240)');
   const [A,B]=await crestPair(g,0,150);if(A.img)x.drawImage(A.img,190-A.img.width/2,by+72-A.img.height/2);if(B.img)x.drawImage(B.img,W-190-B.img.width/2,by+72-B.img.height/2);
   TX(x,scH(g,'  -  '),W/2,by+78,MOF(900,140),'#fff');TX(x,A.name,190,by+178,MOF(800,fitM(x,A.name,300,24,800)),'#fff');TX(x,B.name,W-190,by+178,MOF(800,fitM(x,B.name,300,24,800)),'#fff');
   const d=pd(g.date);const info=[g.comp,g.round,d?d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear():''].filter(Boolean).join(' · ').toUpperCase();if(info)TX(x,info,W/2,by+222,MOF(700,fitM(x,info,900,20,700)),'rgb(200,212,240)');
-  await sponsorRow(x,W,H-84,62)}
+  await sponsorRow(x,W,1218,112,'PATROCINADO POR',1194)}
 function posterCaption(g,k){const home=away(g)?g.opp+' vs FC Rebordões':'FC Rebordões vs '+g.opp,d=pd(g.date);
   if(k==='res'){const r=resL(g);const sc=away(g)?`${g.opp} ${g.ga}-${g.gf} FC Rebordões`:`FC Rebordões ${g.gf}-${g.ga} ${g.opp}`;
     return `${r==='V'?'✅ VITÓRIA!':r==='E'?'🤝 Empate.':'Derrota.'}\n\n${sc}${g.comp?'\n'+g.comp+(g.round?' · '+g.round:''):''}\n\n${r==='V'?'Grande jogo, equipa! Obrigado a todos pelo apoio 💪🔴🔵':'Cabeça erguida, vamos com tudo para o próximo! 💪🔴🔵'}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
