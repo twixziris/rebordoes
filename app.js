@@ -528,8 +528,8 @@ function renderSquad(){
   /* quem não pode ir ao próximo jogo (lesões, castigos, ausências) */
   const nx=upcoming()[0],box=$('#indBox');
   if(box){const lst=SP().map(p=>({p,x:nx?indGame(nx,p):indNow(p)})).filter(o=>o.x);
-    box.innerHTML=lst.length?`<div class="card indbox"><div class="h3">${nx?'Indisponíveis para o próximo jogo <span class="muted" style="font-weight:600;font-size:13px">· '+esc(nx.opp)+', '+dCurta(nx.date)+'</span>':'Indisponíveis'}</div>
-    ${lst.map(o=>`<div class="mini">${avatar(o.p)}<span class="n">${esc(o.p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(o.x.nota||o.x.t)}${o.x.ate?' · até '+dCurta(o.x.ate):''}</span></span>${indChip(o.x,1)}</div>`).join('')}</div>`:''}
+    box.innerHTML=lst.length?`<div class="card indbox"><div class="h3 indt">${nx?'Indisponíveis para o próximo jogo<small>'+esc(nx.opp)+' · '+dCurta(nx.date)+'</small>':'Indisponíveis'}</div>
+    ${lst.map(o=>`<div class="mini">${avatar(o.p)}<span class="n">${esc(o.p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(o.x.nota||o.x.t)}</span></span>${indChip(o.x,1)}</div>`).join('')}</div>`:''}
   $('#posFilter').innerHTML=['Todas',...POS,'Equipa técnica'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
   const list=SPall().filter(p=>posF==='Todas'||(posF==='Equipa técnica'?isStaff(p):STAFF.includes(posF)?p.role===posF:!isStaff(p)&&(posF==='Sem posição'?!p.pos:p.pos===posF))).slice().sort((a,b)=>(isStaff(a)-isStaff(b))||(isStaff(a)?STAFF.indexOf(a.role)-STAFF.indexOf(b.role):0)||(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
   $('#squad').innerHTML=list.map(p=>{const s=P[p.id],ix=indNow(p);return `<button class="pc${ix?' off':''}" data-id="${esc(p.id)}">
@@ -580,8 +580,7 @@ function playerModal(id){$('#md').onclick=null;
   <div class="f w indf"><span>Indisponibilidade</span><div class="fg" style="margin-top:6px">
    <label class="f">Estado<select id="mInd"><option value="">Disponível</option>${INDT.map(o=>`<option ${indOf(p)&&p.ind.t===o?'selected':''}>${o}</option>`).join('')}</select></label>
    <label class="f">Até (opcional)<input type="date" id="mIndAte" value="${esc(indOf(p)&&p.ind.ate||'')}"></label>
-   <label class="f w">Motivo (opcional)<input type="text" id="mIndN" maxlength="120" value="${esc(indOf(p)&&p.ind.nota||'')}" placeholder="ex.: entorse no tornozelo, viagem, castigo da federação"></label></div>
-   <p class="note" style="margin-top:6px">Sem data, fica até mudares para «Disponível». Nos jogos dentro deste período, aparece a cinzento nas convocadas. Toda a equipa vê o estado e o motivo.</p></div>
+   <label class="f w">Motivo (opcional)<input type="text" id="mIndN" maxlength="120" value="${esc(indOf(p)&&p.ind.nota||'')}" placeholder="ex.: entorse no tornozelo, viagem, castigo da federação"></label></div></div>
   <div style="display:flex;gap:18px;margin-top:22px"><label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mCap" ${capOf(p)==='C'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
   <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mSub" ${capOf(p)==='SC'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Subcapitã</label></div>
   <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.filter(x=>!isSub(x.id)).map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[plSea(selSea())]).includes(x.id)?'checked':''}> ${isSub(x.id)?esc(seaComp(x.id)):seaLabel(x.id)}</label>`).join('')}</div></div>
@@ -1480,7 +1479,6 @@ function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?'<
     h+=`<div class="h3" style="margin-top:14px">Presenças <button type="button" class="btn sm ghost" id="ePresAll">Todas</button>${DISPOK&&id?' <button type="button" class="btn sm ghost" id="ePresVou">Quem disse «Vou»</button>':''}</div>
     <div class="chk" id="ePres">${ps.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${pr.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}</div>
     <p class="note" style="margin-top:6px">${Array.isArray(e.pres)?`Marcadas ${pr.length} presenças.`:'Ainda sem presenças marcadas neste treino.'} Contam para a assiduidade nas Estatísticas.</p>`}
-  if(isEditor()&&useAuth())h+='<p class="note" style="margin-top:10px">🔔 Toda a equipa recebe uma notificação quando o evento é marcado, mudado de dia, hora ou local, ou apagado.</p>';
   return h}
 function evExtraWire(id){if($('#ePresAll'))$('#ePresAll').onclick=()=>{const cb=$$('#ePres input');const all=cb.every(c=>c.checked);cb.forEach(c=>c.checked=!all)};
   if($('#ePresVou'))$('#ePresVou').onclick=()=>{const r=DISP[id]||{};$$('#ePres input').forEach(c=>c.checked=r[c.value]==='vou')}}
