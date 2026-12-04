@@ -737,11 +737,14 @@ function gameModal(id,date){$('#md').onclick=null;
   ev.addEventListener('click',e=>{if(!e.target.closest('[data-del]'))return;g.events.splice(+e.target.closest('.ev').dataset.i,1);ev.innerHTML=evRows()});
   $('#md').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{g.events.push({t:b.dataset.add,p:'',m:''});ev.innerHTML=evRows();if($('#gSt').value!=='done'&&b.dataset.add==='golo')$('#gSt').value='done'});
   $('#gAll').onclick=()=>{const cb=$$('#gSq input');const all=cb.every(c=>c.checked);cb.forEach(c=>c.checked=!all)};
+  ['#gGf','#gGa'].forEach(k=>$(k).addEventListener('input',()=>{if($('#gGf').value!==''&&$('#gGa').value!=='')$('#gSt').value='done'}));
   $('#gCancel').onclick=closeM;
   if($('#gPk'))$('#gPk').onclick=()=>posterModal(g.id);
   if($('#gPub'))$('#gPub').onclick=()=>{if(!$$('#gSq input:checked').length){toast('Marca primeiro as convocadas.');return}pubNow=true;g.convPub=new Date().toISOString();$('#gSave').click()};
   $('#gSave').onclick=()=>{const opp=$('#gOpp').value.trim();if(!opp){$('#gOpp').focus();return}
-    const gf=$('#gGf').value,ga=$('#gGa').value,st=$('#gSt').value;
+    const gf=$('#gGf').value,ga=$('#gGa').value;
+    /* com o resultado preenchido o jogo fica realizado (antes ficava "Agendado" e parecia não gravar) */
+    if(gf!==''&&ga!=='')$('#gSt').value='done';const st=$('#gSt').value;
     if(st==='done'&&(gf===''||ga==='')){toast('Indica o resultado para marcar como realizado.');return}
     Object.assign(g,{opp,round:$('#gRnd').value.trim().slice(0,60),comp:$('#gComp').value.trim(),date:$('#gDate').value,time:$('#gTime').value,venue:$('#gVen').value.trim(),status:st,where:$('#gWh').value,gf:gf===''?null:+gf,ga:ga===''?null:+ga,events:g.events.filter(e=>e.p),squad:$$('#gSq input:checked').map(c=>c.value)});
     const gl=g.events.filter(e=>e.t==='golo').length;
@@ -1464,7 +1467,7 @@ function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;con
     ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${dkey(r[p.id])!=='sem'?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
   $('#dmX').onclick=closeM;$('#dmGame').onclick=()=>x.k==='g'?gameModal(id):eventModal(id)}
-document.addEventListener('click',e=>{const rg=e.target.closest('[data-resg]');if(rg){e.preventDefault();gameModal(rg.dataset.resg);return}
+document.addEventListener('click',e=>{const rg=e.target.closest('[data-resg]');if(rg){e.preventDefault();gameModal(rg.dataset.resg);if($('#gSt'))$('#gSt').value='done';if($('#gGf'))setTimeout(()=>{$('#gGf').scrollIntoView({block:'center'});$('#gGf').focus()},50);return}
   const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
   if(e.target.closest('#dispAll')){e.preventDefault();dispAllModal();return}
   const v=e.target.closest('[data-dspev]');if(v){dispModal(v.dataset.dspev);return}
