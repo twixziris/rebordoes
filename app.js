@@ -499,7 +499,6 @@ function renderHome(){
   if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
-    ${(()=>{const l=SP().map(p=>({p,x:indGame(nx,p)})).filter(o=>o.x);return l.length?`<a class="indh" href="#plantel"><b>Indisponíveis:</b> ${l.map(o=>esc(nm1(o.p))+' <span>('+esc(o.x.t.toLowerCase())+')</span>').join(', ')}</a>`:''})()}
     <div class="count" id="countdown"></div></div>`}
   else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">${esc(seaTitle(selSea()))}</span><h2 style="margin-top:18px">${isSub(selSea())?'Competição terminada':'Época terminada'}</h2><p class="muted">Estás a ver os dados ${isSub(selSea())?'da '+esc(seaComp(selSea())):'da época '+seaLabel(selSea())}. Muda de época no topo.</p></div>`;
   else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
