@@ -77,26 +77,39 @@ Deno.serve(async (req) => {
         url: APP + "?votar=" + encodeURIComponent(clean(g.id, 60)) + "#jogos", tag: "jogo-" + clean(g.id, 60),
       }));
     }
-    // treinos: no próprio dia, aviso do treino; no dia anterior, pedido para responder se vão
-    const treinos = ((st && st.agenda) || []).filter((e: Record<string, unknown>) => e && e.type === "Treino");
+    // jogos de amanhã: pedido para responder se vão
     const amanha = hoje(1);
-    const hojeT = treinos.filter((e: Record<string, unknown>) => e.date === d);
-    const amanhaT = treinos.filter((e: Record<string, unknown>) => e.date === amanha);
-    for (const e of hojeT) {
+    const jogosAm = ((st && st.games) || []).filter((g: Record<string, unknown>) => g.date === amanha && g.status !== "done");
+    for (const g of jogosAm) {
+      const casa = g.where === "Fora" ? clean(g.opp, 40) + " vs FC Rebordões" : "FC Rebordões vs " + clean(g.opp, 40);
       res.push(await sendAll({
-        title: "Hoje há treino! ⚽",
-        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") || "Vê os detalhes na app.",
-        url: APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos", tag: "treino-" + clean(e.id, 60),
+        title: "Amanhã há jogo: vais? 🗳️",
+        body: casa + (g.time ? " · " + clean(g.time, 5) : "") + " — responde na app se vais ou não vais.",
+        url: APP + "?votar=" + encodeURIComponent(clean(g.id, 60)) + "#jogos", tag: "votar-" + clean(g.id, 60),
       }));
     }
-    for (const e of amanhaT) {
+    // todos os eventos da agenda (treino, jantar, reunião, outro): aviso no próprio dia e na véspera
+    const agenda = ((st && st.agenda) || []).filter((e: Record<string, unknown>) => e && e.date);
+    const hojeE = agenda.filter((e: Record<string, unknown>) => e.date === d);
+    const amanhaE = agenda.filter((e: Record<string, unknown>) => e.date === amanha);
+    const nome = (e: Record<string, unknown>) => e.type === "Treino" ? "treino" : (clean(e.title, 50) || clean(e.type, 20) || "evento");
+    const onde = (e: Record<string, unknown>) => [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ");
+    const link = (e: Record<string, unknown>) => e.type === "Treino" ? APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos" : APP + "#jogos";
+    for (const e of hojeE) {
       res.push(await sendAll({
-        title: "Amanhã há treino: vais? 🗳️",
-        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") + " — responde na app se vais ou não vais.",
-        url: APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos", tag: "votar-" + clean(e.id, 60),
+        title: e.type === "Treino" ? "Hoje há treino! ⚽" : "Hoje: " + nome(e) + " 📅",
+        body: onde(e) || "Vê os detalhes na app.",
+        url: link(e), tag: "ev-hoje-" + clean(e.id, 60),
       }));
     }
-    return out({ jogos: jogos.length, treinosHoje: hojeT.length, treinosAmanha: amanhaT.length, res });
+    for (const e of amanhaE) {
+      res.push(await sendAll({
+        title: e.type === "Treino" ? "Amanhã há treino: vais? 🗳️" : "Amanhã: " + nome(e) + " 📅",
+        body: onde(e) + (e.type === "Treino" ? " — responde na app se vais ou não vais." : ""),
+        url: link(e), tag: "ev-amanha-" + clean(e.id, 60),
+      }));
+    }
+    return out({ jogos: jogos.length, jogosAmanha: jogosAm.length, eventosHoje: hojeE.length, eventosAmanha: amanhaE.length, res });
   }
 
   // avisos da equipa técnica: só contas admin ou equipa técnica
@@ -110,5 +123,7 @@ Deno.serve(async (req) => {
   const title = clean(body.titulo, 80), text = clean(body.corpo, 240);
   if (!title) return out({ erro: "falta o título" }, 400);
   const hash = /^#[a-z]{1,20}$/.test(String(body.vista || "")) ? String(body.vista) : "#inicio";
-  return out(await sendAll({ title, body: text, url: APP + hash, tag: clean(body.tag, 80) || "aviso" }));
+  // ?votar=<id> abre a votação desse jogo ou treino ao tocar na notificação
+  const votar = /^[A-Za-z0-9_-]{1,60}$/.test(String(body.votar || "")) ? "?votar=" + String(body.votar) : "";
+  return out(await sendAll({ title, body: text, url: APP + votar + (votar ? "#jogos" : hash), tag: clean(body.tag, 80) || "aviso" }));
 });

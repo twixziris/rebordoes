@@ -672,7 +672,7 @@ function eventModal(id,date,type){$('#md').onclick=null;
     else if(rep&&rep>date){e.series=uid('s');S.agenda.push(e);let d=pd(date);for(let k=0;k<60;k++){d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7);const ks=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(ks>rep)break;S.agenda.push(Object.assign(clone(e),{id:uid('e'),date:ks}));n++}}
     else S.agenda.push(e);
     save(true);closeM();renderAll();toast(n>1?n+' eventos marcados (todas as semanas)':'Evento guardado');if(nt)notify(nt)}catch(err){toast('Erro ao gravar: '+err.message)}};
-  if($('#eDel'))$('#eDel').onclick=ev=>confirmBtn(ev.target,()=>{const nt=$('#eNotify')&&$('#eNotify').checked&&e0.date>=TODAY;S.agenda=S.agenda.filter(x=>x.id!==e.id);save(true);closeM();renderAll();toast('Evento apagado');
+  if($('#eDel'))$('#eDel').onclick=ev=>confirmBtn(ev.target,()=>{const nt=isEditor()&&useAuth()&&e0.date>=TODAY;S.agenda=S.agenda.filter(x=>x.id!==e.id);save(true);closeM();renderAll();toast('Evento apagado');
     if(nt){const d=pd(e0.date);notify({titulo:(e0.type==='Treino'?'Treino':(e0.title||e0.type))+' cancelado',corpo:`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${e0.time?' · '+e0.time:''}`,vista:'#jogos',tag:'ev-'+e0.id})}});
   if($('#eDelAll'))$('#eDelAll').onclick=ev=>confirmBtn(ev.target,()=>{S.agenda=S.agenda.filter(x=>x.series!==e.series||x.date<e.date);save(true);closeM();renderAll();toast('Série apagada a partir deste dia')});
 }
@@ -714,9 +714,10 @@ function gameModal(id,date){$('#md').onclick=null;
     if(st==='done'&&(gf===''||ga==='')){toast('Indica o resultado para marcar como realizado.');return}
     Object.assign(g,{opp,round:$('#gRnd').value.trim().slice(0,60),comp:$('#gComp').value.trim(),date:$('#gDate').value,time:$('#gTime').value,venue:$('#gVen').value.trim(),status:st,where:$('#gWh').value,gf:gf===''?null:+gf,ga:ga===''?null:+ga,events:g.events.filter(e=>e.p),squad:$$('#gSq input:checked').map(c=>c.value)});
     const gl=g.events.filter(e=>e.t==='golo').length;
-    const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i]=g;else S.games.push(g);
-    save(true);closeM();renderAll();if(pubNow){pubNow=false;convNotify(g)}toast(gl>(g.gf||0)?'Atenção: há mais golos registados do que no resultado.':'Jogo guardado')};
-  if($('#gDel'))$('#gDel').onclick=e=>confirmBtn(e.target,()=>{S.games=S.games.filter(x=>x.id!==g.id);save();closeM();renderAll();toast('Jogo apagado')});
+    const i=S.games.findIndex(x=>x.id===g.id);const novo=i<0;if(i>=0)S.games[i]=g;else S.games.push(g);
+    save(true);closeM();renderAll();if(pubNow){pubNow=false;convNotify(g)}else gameNotify(g,novo?null:g0);toast(gl>(g.gf||0)?'Atenção: há mais golos registados do que no resultado.':'Jogo guardado')};
+  if($('#gDel'))$('#gDel').onclick=e=>confirmBtn(e.target,()=>{S.games=S.games.filter(x=>x.id!==g.id);save();closeM();renderAll();toast('Jogo apagado');
+    if(useAuth()&&isEditor()&&g0.date&&g0.date>=TODAY&&g0.status!=='done'){const d=pd(g0.date);notify({titulo:'Jogo cancelado: '+(away(g0)?g0.opp+' vs FC Rebordões':'FC Rebordões vs '+g0.opp),corpo:`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${g0.time?' · '+g0.time:''}`,vista:'#jogos',tag:'jogo-'+g0.id})}});
 }
 
 /* ================= ESTATÍSTICAS (vista) ================= */
@@ -1442,7 +1443,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-dsp]');if(
 function attend(){const sea=seaBase(selSea());const tr=S.agenda.filter(e=>e.type==='Treino'&&Array.isArray(e.pres)&&e.date<=TODAY&&seasonOf(e.date)===sea);
   const A={};SP().forEach(p=>{A[p.id]={p:0,n:0}});tr.forEach(e=>SP().forEach(p=>{A[p.id].n++;if(e.pres.includes(p.id))A[p.id].p++}));return {A,n:tr.length}}
 /* parte extra da janela de um evento: disponibilidade, presenças e aviso */
-function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?`<label class="f w" style="flex-direction:row;display:flex;align-items:center;gap:10px;margin-top:10px"><input type="checkbox" id="eNotify" style="width:20px;height:20px"> Avisar as jogadoras (notificação)</label>`:'';
+function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?'<p class="note" style="margin-top:10px">🔔 Toda a equipa recebe uma notificação deste evento.</p>':'';
   let h='';const x=id?findEv(id):null;
   if(x&&e.type==='Treino'&&DISPOK){h+=`<div class="h3" style="margin-top:14px">Disponibilidade</div><div class="dsum" data-dsps="${esc(id)}">${dispSummary(x)}</div>`;
     if(ME&&e.date>=TODAY)h+=`<div style="margin-top:8px">${dispBtns(id,ME)}</div>`;
@@ -1451,18 +1452,20 @@ function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?`<
     h+=`<div class="h3" style="margin-top:14px">Presenças <button type="button" class="btn sm ghost" id="ePresAll">Todas</button>${DISPOK&&id?' <button type="button" class="btn sm ghost" id="ePresVou">Quem disse «Vou»</button>':''}</div>
     <div class="chk" id="ePres">${ps.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${pr.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}</div>
     <p class="note" style="margin-top:6px">${Array.isArray(e.pres)?`Marcadas ${pr.length} presenças.`:'Ainda sem presenças marcadas neste treino.'} Contam para a assiduidade nas Estatísticas.</p>`}
-  if(isEditor()&&useAuth())h+=`<label class="f w" style="flex-direction:row;display:flex;align-items:center;gap:10px;margin-top:10px"><input type="checkbox" id="eNotify" ${id&&e.type==='Treino'&&e.date>=TODAY?'checked':''} style="width:20px;height:20px"> Avisar as jogadoras (notificação)</label>`;
+  if(isEditor()&&useAuth())h+='<p class="note" style="margin-top:10px">🔔 Toda a equipa recebe uma notificação quando o evento é marcado, mudado de dia, hora ou local, ou apagado.</p>';
   return h}
 function evExtraWire(id){if($('#ePresAll'))$('#ePresAll').onclick=()=>{const cb=$$('#ePres input');const all=cb.every(c=>c.checked);cb.forEach(c=>c.checked=!all)};
   if($('#ePresVou'))$('#ePresVou').onclick=()=>{const r=DISP[id]||{};$$('#ePres input').forEach(c=>c.checked=r[c.value]==='vou')}}
 /* depois de gravar: presenças e notificação */
 function evExtraSave(e,e0,id){if($('#ePres')){const pr=$$('#ePres input:checked').map(c=>c.value);if(pr.length||Array.isArray(e0.pres))e.pres=pr;else delete e.pres}
-  const n=$('#eNotify')&&$('#eNotify').checked;if(!n)return null;
+  /* notificação para toda a gente: evento novo, mudança de dia/hora/local, sempre que ainda não passou */
+  if(!isEditor()||!useAuth()||!e.date||e.date<TODAY)return null;
   const d=pd(e.date),when=`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${e.time?' · '+e.time+(e.end?'–'+e.end:''):''}${e.place?' · '+e.place:''}`;
   const nome=e.type==='Treino'?'Treino':(e.title||e.type);
-  if(!id)return {titulo:(e.type==='Treino'?'Novo treino marcado':'Novo evento: '+nome),corpo:when,vista:'#jogos',tag:'ev-'+e.id};
-  const mud=e.date!==e0.date||e.time!==e0.time||e.end!==e0.end||e.place!==e0.place;
-  return {titulo:mud?nome+' alterado':nome,corpo:(mud?'Agora: ':'')+when,vista:'#jogos',tag:'ev-'+e.id}}
+  const vt=e.type==='Treino'?{votar:e.id}:{};
+  if(!id)return Object.assign({titulo:(e.type==='Treino'?'Novo treino marcado: vais?':'Novo evento: '+nome),corpo:when,vista:'#jogos',tag:'ev-'+e.id},vt);
+  const mud=e.date!==e0.date||e.time!==e0.time||e.end!==e0.end||e.place!==e0.place||e.type!==e0.type||e.title!==e0.title;
+  return mud?Object.assign({titulo:nome+' alterado',corpo:'Agora: '+when,vista:'#jogos',tag:'ev-'+e.id},vt):null}
 /* parte extra da janela de um jogo: disponibilidade, convocatória e cartaz */
 function gameExtra(g,id){if(!id)return '';let h='<div class="gx">';
   if(hasPoster(g))h+=`<button type="button" class="btn sm" id="gPk">${g.status==='done'?'Resultado e cartaz para o Instagram':'Cartaz para o Instagram'}</button>`;
@@ -1489,6 +1492,11 @@ async function pushOn(){if(!pushOK()){toast(isIOS()&&!standalone()?'No iPhone, i
     toast('Notificações ligadas neste telemóvel.');return true}
   catch(e){toast('Não foi possível ligar as notificações'+(e&&e.status===404?' (falta correr o supabase-novidades.sql).':'.'));return false}}
 async function pushOff(quiet){try{const s=await pushSub();if(s){try{await rest('/push_subs?endpoint=eq.'+encodeURIComponent(s.endpoint),{method:'DELETE'})}catch(e){}await s.unsubscribe()}if(!quiet)toast('Notificações desligadas neste telemóvel.')}catch(e){}}
+/* jogo novo ou mudado de dia/hora/local/adversário: notificação para toda a gente (abre a votação) */
+function gameNotify(g,old){if(!useAuth()||!isEditor()||g.status==='done'||!g.date||g.date<TODAY)return;
+  if(old&&old.date===g.date&&old.time===g.time&&old.venue===g.venue&&old.opp===g.opp&&old.where===g.where)return;
+  const d=pd(g.date),vs=away(g)?g.opp+' vs FC Rebordões':'FC Rebordões vs '+g.opp;
+  notify({titulo:(old?'Jogo alterado: ':'Novo jogo: ')+vs,corpo:`${old?'Agora: ':''}${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${g.time?' · '+g.time:''}${g.venue?' · '+g.venue:''} — vais?`,vista:'#jogos',votar:g.id,tag:'jogo-'+g.id})}
 async function notify(p){if(!useAuth()||!AUTH)return;
   try{const tok=await authToken();const r=await fetch(API('/functions/v1/notificar'),{method:'POST',headers:{apikey:SUPA.key,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(p)});
     let j=null;try{j=await r.json()}catch(e){}
