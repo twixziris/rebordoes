@@ -179,7 +179,10 @@ async function usersModal(){
     <p class="note">Remover tira o acesso à app. Para apagar a conta de vez, apaga-a também no Supabase (Authentication → Users).</p>
     <div class="mact"><button class="btn ghost" id="uBack">Voltar</button><span class="sp"></span><button class="btn ghost" id="uClose">Fechar</button></div>`,true);
   $('#uBack').onclick=acctModal;$('#uClose').onclick=closeM;
-  $$('#md select[data-uj]').forEach(s=>s.onchange=async()=>{try{await rest('/members?user_id=eq.'+encodeURIComponent(s.dataset.uj),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({jogadora:s.value||null})});toast(s.value?'Conta ligada à '+(pl(s.value)||{}).name+'.':'Conta desligada.');if(s.dataset.uj===(AUTH.user&&AUTH.user.id))loadMe()}catch(e){toast('Não foi possível ligar: '+e.message);usersModal()}});
+  $$('#md select[data-uj]').forEach(s=>s.onchange=async()=>{try{const r=await rest('/members?user_id=eq.'+encodeURIComponent(s.dataset.uj)+'&select=user_id',{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({jogadora:s.value||null})});
+    /* sem linhas alteradas = a base de dados não deixou (ex.: a própria conta de admin sem o SQL novo) */
+    if(Array.isArray(r)&&!r.length){toast('A base de dados não deixou ligar esta conta. Corre o supabase-novidades.sql atualizado no Supabase.');usersModal();return}
+    toast(s.value?'Conta ligada a '+(pl(s.value)||{}).name+'.':'Conta desligada.');if(s.dataset.uj===(AUTH.user&&AUTH.user.id))loadMe()}catch(e){toast('Não foi possível ligar: '+e.message);usersModal()}});
   if(hasJ){const sug=mem.filter(m=>m.role!=='admin'&&!m.jogadora).map(m=>({m,p:plist.find(p=>norm(p.name)===norm(m.name)||norm(nm1(p))===norm(m.name))})).filter(x=>x.p&&!mem.some(o=>o.jogadora===x.p.id));
     if(sug.length){const b=document.createElement('button');b.className='btn sm';b.textContent=`Ligar ${sug.length} ${sug.length===1?'conta':'contas'} pelo nome`;b.style.margin='6px 0';
       b.onclick=async()=>{let n=0;for(const x of sug){try{await rest('/members?user_id=eq.'+encodeURIComponent(x.m.user_id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({jogadora:x.p.id})});n++}catch(e){}}toast(n+' contas ligadas.');usersModal()};
