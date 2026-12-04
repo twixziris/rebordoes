@@ -162,8 +162,9 @@ async function usersModal(){
   catch(e){openM(`<h3>Contas da equipa</h3><p class="lgerr">Não foi possível carregar as contas (${esc(e.message)}). Confirma que correste o supabase-setup.sql novo no Supabase.</p><div class="mact"><button class="btn ghost" id="uBack">Voltar</button></div>`,true);$('#uBack').onclick=acctModal;return}
   const me=AUTH.user&&AUTH.user.id;
   const sel=(r,attr)=>`<select ${attr} aria-label="Papel"><option value="tecnica" ${r==='tecnica'?'selected':''}>Equipa técnica (altera)</option><option value="jogadora" ${r==='jogadora'?'selected':''}>Jogadora (só vê)</option></select>`;
-  const plist=S.players.filter(p=>!isStaff(p)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const jsel=m=>hasJ&&m.role!=='admin'?`<select class="usel" data-uj="${esc(m.user_id)}" aria-label="Jogadora ligada a esta conta"><option value="">— não é jogadora —</option>${plist.map(p=>`<option value="${esc(p.id)}" ${m.jogadora===p.id?'selected':''}>É a ${esc(p.name)}</option>`).join('')}</select>`:'';
+  /* qualquer pessoa do plantel, atletas e equipa técnica, pode ter a conta ligada à sua ficha (para responder se vai e receber avisos) */
+  const plist=S.players.slice().sort((a,b)=>isStaff(a)-isStaff(b)||String(a.name).localeCompare(String(b.name)));
+  const jsel=m=>hasJ&&m.role!=='admin'?`<select class="usel" data-uj="${esc(m.user_id)}" aria-label="Jogadora ligada a esta conta"><option value="">— sem ficha no plantel —</option>${plist.map(p=>`<option value="${esc(p.id)}" ${m.jogadora===p.id?'selected':''}>${isStaff(p)?`${esc(p.name)} (${esc(p.role)})`:'É a '+esc(p.name)}</option>`).join('')}</select>`:'';
   const rows=mem.map(m=>`<div class="urow"><div class="who"><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}</small>${jsel(m)}</div>
       ${m.user_id===me||m.role==='admin'?`<span class="rtx muted">${esc(ROLES[m.role])}${m.user_id===me?' (tu)':''}</span><span></span>`:`${sel(m.role,`data-u="${esc(m.user_id)}"`)}<button class="btn sm ghost" data-du="${esc(m.user_id)}">Remover</button>`}</div>`).join('');
   const irows=inv.map(i=>`<div class="urow"><div class="who"><b>${esc(i.name||i.email)}</b><small>${esc(i.email)} · ainda não entrou</small></div><span class="rtx muted">${esc(ROLES[i.role])}</span><button class="btn sm ghost" data-di="${esc(i.email)}">Remover</button></div>`).join('');
@@ -179,7 +180,7 @@ async function usersModal(){
     <div class="mact"><button class="btn ghost" id="uBack">Voltar</button><span class="sp"></span><button class="btn ghost" id="uClose">Fechar</button></div>`,true);
   $('#uBack').onclick=acctModal;$('#uClose').onclick=closeM;
   $$('#md select[data-uj]').forEach(s=>s.onchange=async()=>{try{await rest('/members?user_id=eq.'+encodeURIComponent(s.dataset.uj),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({jogadora:s.value||null})});toast(s.value?'Conta ligada à '+(pl(s.value)||{}).name+'.':'Conta desligada.');if(s.dataset.uj===(AUTH.user&&AUTH.user.id))loadMe()}catch(e){toast('Não foi possível ligar: '+e.message);usersModal()}});
-  if(hasJ){const sug=mem.filter(m=>m.role==='jogadora'&&!m.jogadora).map(m=>({m,p:plist.find(p=>norm(p.name)===norm(m.name)||norm(nm1(p))===norm(m.name))})).filter(x=>x.p&&!mem.some(o=>o.jogadora===x.p.id));
+  if(hasJ){const sug=mem.filter(m=>m.role!=='admin'&&!m.jogadora).map(m=>({m,p:plist.find(p=>norm(p.name)===norm(m.name)||norm(nm1(p))===norm(m.name))})).filter(x=>x.p&&!mem.some(o=>o.jogadora===x.p.id));
     if(sug.length){const b=document.createElement('button');b.className='btn sm';b.textContent=`Ligar ${sug.length} ${sug.length===1?'conta':'contas'} pelo nome`;b.style.margin='6px 0';
       b.onclick=async()=>{let n=0;for(const x of sug){try{await rest('/members?user_id=eq.'+encodeURIComponent(x.m.user_id),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({jogadora:x.p.id})});n++}catch(e){}}toast(n+' contas ligadas.');usersModal()};
       const h=$('#md .h3');if(h)h.after(b)}}
@@ -1356,6 +1357,7 @@ function dispEvents(days){const lim=addDays(TODAY,days||21);
     .filter(x=>SAFEEV.test(x.id)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
 const evSea=x=>x.k==='g'?gSeaOf(x.g):seasonOf(x.date);
 const evPlayers=x=>S.players.filter(p=>!isStaff(p)&&inPlantel(p,evSea(x)));
+const evStaff=x=>S.players.filter(p=>isStaff(p)&&inPlantel(p,evSea(x)));
 const evLabel=x=>x.k==='g'?(away(x.g)?esc(x.g.opp)+' vs FC Rebordões':'FC Rebordões vs '+esc(x.g.opp)):esc(x.e.title||'Treino');
 const evWhen=x=>{const d=pd(x.date);return `${x.k==='g'?'Jogo':'Treino'} · ${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${x.time?' · '+esc(x.time):''}`};
 async function loadMe(){if(!useAuth()||!AUTH||!AUTH.user||!ROLE)return;
@@ -1383,18 +1385,21 @@ const dispTag=(ev,pid)=>{if(!DISPOK)return '';const r=(DISP[ev]||{})[pid];return
 function dispCard(){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21).slice(0,6);
   const push=pushOK()&&typeof Notification!=='undefined'&&Notification.permission==='default'?`<button class="btn sm ghost" id="pushHome" style="margin-top:10px">🔔 Ativar notificações</button>`:
     (isIOS()&&!standalone()?'<p class="note" style="margin:10px 0 0">Para receberes notificações no iPhone, instala a app no ecrã principal.</p>':'');
-  if(ME&&pl(ME)){const p=pl(ME);
-    return `<div class="card dspcard"><div class="h3">A tua disponibilidade <span class="muted" style="font-weight:600;font-size:13px">· ${esc(p.name)}</span></div>
-    ${evs.map(x=>`<div class="dsprow"><div class="dspi"><b>${evLabel(x)}</b><small>${evWhen(x)}</small></div>${dispBtns(x.id,ME)}</div>`).join('')||'<p class="muted" style="margin:0">Não há jogos nem treinos marcados nas próximas 3 semanas.</p>'}${push}</div>`}
+  /* quem tem a conta ligada à sua ficha (atleta ou equipa técnica) responde por si; a equipa técnica vê também a contagem */
+  let mine='';if(ME&&pl(ME)){const p=pl(ME);
+    mine=`<div class="card dspcard"><div class="h3">A tua disponibilidade <span class="muted" style="font-weight:600;font-size:13px">· ${esc(p.name)}</span></div>
+    ${evs.map(x=>`<div class="dsprow"><div class="dspi"><b>${evLabel(x)}</b><small>${evWhen(x)}</small></div>${dispBtns(x.id,ME)}</div>`).join('')||'<p class="muted" style="margin:0">Não há jogos nem treinos marcados nas próximas 3 semanas.</p>'}${isEditor()?'':push}</div>`;
+    if(!isEditor())return mine}
   if(ROLE==='jogadora')return `<div class="card dspcard"><div class="h3">A tua disponibilidade</div><p class="muted" style="margin:0">A tua conta ainda não está ligada a uma jogadora do plantel. Pede ao administrador para a ligar em «A minha conta → Gerir contas».</p>${push}</div>`;
-  if(!isEditor()||!evs.length)return push?`<div class="card dspcard">${push}</div>`:'';
-  return `<div class="card dspcard"><div class="h3">Disponibilidade das jogadoras</div>
+  if(!isEditor()||!evs.length)return mine+(push?`<div class="card dspcard">${push}</div>`:'');
+  return mine+`<div class="card dspcard"><div class="h3">Disponibilidade das jogadoras</div>
     ${evs.map(x=>`<button type="button" class="dsprow dspev" data-dspev="${esc(x.id)}"><div class="dspi"><b>${evLabel(x)}</b><small>${evWhen(x)}</small></div><span class="dsum" data-dsps="${esc(x.id)}">${dispSummary(x)}</span></button>`).join('')}${push}</div>`}
 /* lista completa de um jogo ou treino (equipa técnica pode responder por uma jogadora) */
 function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;const ps=evPlayers(x).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const r=DISP[id]||{};
   const grp=k=>ps.filter(p=>(r[p.id]||'sem')===k);
   openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p><div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
     ${['vou','talvez','nao','sem'].map(k=>{const l=grp(k);return l.length?`<div class="h3" style="margin-top:12px">${k==='sem'?'Sem resposta':DSPL[k]} (${l.length})</div>${l.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''}).join('')}
+    ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${r[p.id]?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
   $('#dmX').onclick=closeM;$('#dmGame').onclick=()=>x.k==='g'?gameModal(id):eventModal(id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
