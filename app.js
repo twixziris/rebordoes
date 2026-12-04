@@ -164,10 +164,10 @@ async function usersModal(){
   const sel=(r,attr)=>`<select ${attr} aria-label="Papel"><option value="tecnica" ${r==='tecnica'?'selected':''}>Equipa técnica (altera)</option><option value="jogadora" ${r==='jogadora'?'selected':''}>Jogadora (só vê)</option></select>`;
   /* qualquer pessoa do plantel, atletas e equipa técnica, pode ter a conta ligada à sua ficha (para responder se vai e receber avisos) */
   const plist=S.players.slice().sort((a,b)=>isStaff(a)-isStaff(b)||String(a.name).localeCompare(String(b.name)));
-  const jsel=m=>hasJ&&m.role!=='admin'?`<select class="usel" data-uj="${esc(m.user_id)}" aria-label="Jogadora ligada a esta conta"><option value="">— sem ficha no plantel —</option>${plist.map(p=>`<option value="${esc(p.id)}" ${m.jogadora===p.id?'selected':''}>${isStaff(p)?`${esc(p.name)} (${esc(p.role)})`:'É a '+esc(p.name)}</option>`).join('')}</select>`:'';
+  const jsel=m=>hasJ&&(m.role!=='admin'||m.user_id===me)?`<select class="usel" data-uj="${esc(m.user_id)}" aria-label="Jogadora ligada a esta conta"><option value="">— sem ficha no plantel —</option>${plist.map(p=>`<option value="${esc(p.id)}" ${m.jogadora===p.id?'selected':''}>${isStaff(p)?`${esc(p.name)} (${esc(p.role)})`:'É a '+esc(p.name)}</option>`).join('')}</select>`:'';
   const rows=mem.map(m=>`<div class="urow"><div class="who"><b>${esc(m.name||m.email)}</b><small>${esc(m.email)}</small>${jsel(m)}</div>
       ${m.user_id===me||m.role==='admin'?`<span class="rtx muted">${esc(ROLES[m.role])}${m.user_id===me?' (tu)':''}</span><span></span>`:`${sel(m.role,`data-u="${esc(m.user_id)}"`)}<button class="btn sm ghost" data-du="${esc(m.user_id)}">Remover</button>`}</div>`).join('');
-  const irows=inv.map(i=>`<div class="urow"><div class="who"><b>${esc(i.name||i.email)}</b><small>${esc(i.email)} · ainda não entrou</small></div><span class="rtx muted">${esc(ROLES[i.role])}</span><button class="btn sm ghost" data-di="${esc(i.email)}">Remover</button></div>`).join('');
+  const irows=inv.map(i=>`<div class="urow"><div class="who"><b>${esc(i.name||i.email)}</b><small>${esc(i.email)} · ainda não entrou: liga a ficha do plantel depois da primeira entrada</small></div><span class="rtx muted">${esc(ROLES[i.role])}</span><button class="btn sm ghost" data-di="${esc(i.email)}">Remover</button></div>`).join('');
   openM(`<h3>Contas da equipa</h3>
     <div class="h3">Com acesso</div>${rows||'<p class="muted">Ninguém ainda.</p>'}
     ${irows?`<div class="h3" style="margin-top:14px">Criadas, à espera da primeira entrada</div>${irows}`:''}

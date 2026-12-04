@@ -83,3 +83,9 @@ end $$;
 drop trigger if exists push_limite on public.push_subs;
 create trigger push_limite before insert on public.push_subs
   for each row execute function public.push_limite();
+
+-- 4) O administrador pode ligar a sua própria conta a uma ficha do plantel (ex.: é delegado)
+drop policy if exists "membros ligar a minha ficha" on public.members;
+create policy "membros ligar a minha ficha" on public.members for update to authenticated
+  using (user_id = auth.uid() and public.my_role() = 'admin')
+  with check (user_id = auth.uid() and role = 'admin');
