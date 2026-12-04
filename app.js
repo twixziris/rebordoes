@@ -317,6 +317,8 @@ function normalize(d){
   [['2526',''],['2627','ACFAST 26/27']].forEach(([id,comp])=>{if(!o.seasons.some(x=>x.id===id))o.seasons.push({id,comp})});
   o.seasons.sort((a,b)=>b.id.localeCompare(a.id));
   o.players.forEach(p=>{const cs={};if(p.capS&&typeof p.capS==='object')for(const k in p.capS)if(SEAID.test(k)&&['C','SC'].includes(p.capS[k]))cs[k]=p.capS[k];if(p.cap===true&&!Object.keys(cs).length)cs['2627']='C';p.capS=cs;delete p.cap});
+  o.players.forEach(p=>{const x=p.ind,D=/^\d{4}-\d{2}-\d{2}$/;if(x&&typeof x==='object'&&['Lesionada','Castigada','Ausente'].includes(x.t))p.ind={t:x.t,de:D.test(x.de)?x.de:'',ate:D.test(x.ate)?x.ate:'',nota:cStr(x.nota,120)};else delete p.ind});
+  if(o.amCast!=null&&!(Number.isInteger(+o.amCast)&&+o.amCast>=0&&+o.amCast<=10))delete o.amCast;
   o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>SEAID.test(x));if(!p.sea.length)p.sea=['2627']});
   o.agenda.forEach(e=>{if(e&&e.pres!=null)e.pres=Array.isArray(e.pres)?e.pres.map(String).filter(x=>/^[A-Za-z0-9_-]{1,60}$/.test(x)):undefined});
   o.games.forEach(g=>{if(g.posterP!=null&&!/^[A-Za-z0-9_-]{1,60}$/.test(String(g.posterP)))delete g.posterP;if(g.convPub!=null&&!/^[0-9T:.\-Z+]{10,40}$/.test(String(g.convPub)))delete g.convPub});
@@ -423,6 +425,40 @@ function stats(){
   });
   return {P,T};
 }
+/* ================= INDISPONÍVEIS: lesões, castigos e ausências ================= */
+const INDT=['Lesionada','Castigada','Ausente'];
+const INDC={Lesionada:'red',Castigada:'orange',Ausente:''};
+/* amarelos acumulados que dão 1 jogo de castigo (0 = sem castigo por amarelos); muda-se nas Estatísticas → Disciplina */
+const amN=()=>{const n=+S.amCast;return S.amCast!=null&&Number.isInteger(n)&&n>=0&&n<=10?n:3};
+const dCurta=k=>{const d=pd(k);return d?d.getDate()+' '+MES[d.getMonth()]:''};
+/* estado marcado à mão na ficha: vale desde o dia em que foi marcado até ao dia 'ate' (ou até ser retirado) */
+function indOf(p,date){const x=p&&p.ind;if(!x||!INDT.includes(x.t))return null;date=date||TODAY;if(x.ate&&date>x.ate)return null;if(x.de&&date<x.de)return null;return x}
+/* castigos automáticos, por competição: vermelho ou 2 amarelos no mesmo jogo = 1 jogo; cada N amarelos acumulados = 1 jogo.
+   G[jogo][jogadora] = motivo do castigo nesse jogo · PEND[época][jogadora] = castigo ainda por cumprir · AM[época][jogadora] = amarelos acumulados */
+function castigos(){const n=amN(),G={},PEND={},AM={},by={};
+  S.games.forEach(g=>{if(!g.date)return;const k=gSeaOf(g);(by[k]=by[k]||[]).push(g)});
+  for(const k in by){const gs=by[k].sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));const am=AM[k]={},pend=PEND[k]={};
+    gs.forEach((g,i)=>{if(g.status!=='done')return;const y={},r={};
+      g.events.forEach(e=>{if(!e.p)return;if(e.t==='amarelo')y[e.p]=(y[e.p]||0)+1;if(e.t==='vermelho')r[e.p]=1});
+      const dia=dCurta(g.date);const motivo={};
+      new Set([...Object.keys(y),...Object.keys(r)]).forEach(pid=>{
+        if(r[pid]||y[pid]>=2)motivo[pid]='Expulsão no jogo com '+g.opp+' ('+dia+')';
+        else{am[pid]=(am[pid]||0)+1;if(n&&am[pid]%n===0)motivo[pid]=am[pid]+' amarelos (o último com '+g.opp+', '+dia+')'}});
+      const nx=gs[i+1];
+      for(const pid in motivo){if(nx){(G[nx.id]=G[nx.id]||{})[pid]=motivo[pid];if(nx.status!=='done')pend[pid]=motivo[pid]}else pend[pid]=motivo[pid]}})}
+  return {G,PEND,AM,n}}
+/* porque é que uma jogadora não pode ir a um jogo (ou null): primeiro o castigo automático, depois o que está na ficha */
+function indGame(g,p,C){C=C||castigos();const c=(C.G[g.id]||{})[p.id];if(c)return {t:'Castigada',nota:c,auto:true};const x=indOf(p,g.date||TODAY);return x?{t:x.t,nota:x.nota||'',ate:x.ate||''}:null}
+/* estado atual de uma jogadora (para o plantel): ficha, ou castigo por cumprir na época escolhida */
+function indNow(p,C){C=C||castigos();const x=indOf(p);if(x)return {t:x.t,nota:x.nota||'',ate:x.ate||''};const c=(C.PEND[selSea()]||{})[p.id];return c?{t:'Castigada',nota:c+': castigo no próximo jogo',auto:true}:null}
+/* a 1 amarelo do castigo */
+const amWarn=(p,C)=>{const n=C.n,a=(C.AM[selSea()]||{})[p.id]||0;return n>1&&a%n===n-1?a:0};
+const indChip=(x,short)=>`<span class="chip ${INDC[x.t]}" title="${esc(x.nota||x.t)}">${esc(x.t)}${x.ate?' · até '+dCurta(x.ate):x.auto&&!short?' · próx. jogo':''}</span>`;
+function amModal(){if(isRO())return roBlock();$('#md').onclick=null;
+  openM(`<h3>Castigos por cartões</h3><div class="fg"><label class="f w">Amarelos acumulados que dão 1 jogo de castigo<input type="number" id="amN" min="0" max="10" value="${amN()}"></label></div>
+  <p class="note">Conta por competição (o campeonato e a taça à parte). Um vermelho, ou dois amarelos no mesmo jogo, dão sempre 1 jogo de castigo e esses amarelos não entram na soma. Põe 0 para não contar castigos por amarelos. Confirma o número no regulamento da competição.</p>
+  <div class="mact"><button class="btn red" id="amS">Guardar</button><button class="btn ghost" id="amX">Cancelar</button></div>`);
+  $('#amX').onclick=closeM;$('#amS').onclick=()=>{const v=Math.round(+$('#amN').value);if(!(v>=0&&v<=10)){toast('Escolhe um número de 0 a 10.');return}S.amCast=v;save(true);closeM();renderAll();toast(v?'Castigo a cada '+v+' amarelos':'Sem castigos por amarelos')}}
 function avatar(p,cls){const s=ph(p.id);return `<span class="av ${cls||''}">${s?`<img src="${esc(s)}" alt="">`:esc(p.num||ini(p.name))}</span>`}
 
 /* ================= EMBLEMA ================= */
@@ -486,6 +522,7 @@ function renderHome(){
   if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
+    ${(()=>{const C=castigos(),l=SP().map(p=>({p,x:indGame(nx,p,C)})).filter(o=>o.x);return l.length?`<a class="indh" href="#plantel"><b>Indisponíveis:</b> ${l.map(o=>esc(nm1(o.p))+' <span>('+esc(o.x.t.toLowerCase())+')</span>').join(', ')}</a>`:''})()}
     <div class="count" id="countdown"></div></div>`}
   else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">${esc(seaTitle(selSea()))}</span><h2 style="margin-top:18px">${isSub(selSea())?'Competição terminada':'Época terminada'}</h2><p class="muted">Estás a ver os dados ${isSub(selSea())?'da '+esc(seaComp(selSea())):'da época '+seaLabel(selSea())}. Muda de época no topo.</p></div>`;
   else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
@@ -511,12 +548,18 @@ setInterval(tick,30000);
 /* ================= PLANTEL ================= */
 let posF='Todas';
 function renderSquad(){
-  const {P}=stats();
+  const {P}=stats(),C=castigos();
+  /* quem não pode ir ao próximo jogo (lesões, castigos, ausências) e quem está a 1 amarelo do castigo */
+  const nx=upcoming()[0],box=$('#indBox');
+  if(box){const lst=SP().map(p=>({p,x:nx?indGame(nx,p,C):indNow(p,C)})).filter(o=>o.x),aw=SP().map(p=>({p,a:amWarn(p,C)})).filter(o=>o.a&&!lst.some(l=>l.p.id===o.p.id));
+    box.innerHTML=lst.length||aw.length?`<div class="card indbox"><div class="h3">${nx?'Indisponíveis para o próximo jogo <span class="muted" style="font-weight:600;font-size:13px">· '+esc(nx.opp)+', '+dCurta(nx.date)+'</span>':'Indisponíveis'}</div>
+    ${lst.map(o=>`<div class="mini">${avatar(o.p)}<span class="n">${esc(o.p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(o.x.nota||o.x.t)}${o.x.ate?' · até '+dCurta(o.x.ate):''}</span></span>${indChip(o.x,1)}</div>`).join('')}
+    ${aw.map(o=>`<div class="mini">${avatar(o.p)}<span class="n">${esc(o.p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${o.a} ${o.a===1?'amarelo':'amarelos'}: mais um e fica de castigo</span></span><span class="chip gold"><i class="cardY"></i>Aviso</span></div>`).join('')}</div>`:''}
   $('#posFilter').innerHTML=['Todas',...POS,'Equipa técnica'].map(p=>`<button class="${p===posF?'on':''}" data-p="${esc(p)}">${esc(p)}</button>`).join('');
   const list=SPall().filter(p=>posF==='Todas'||(posF==='Equipa técnica'?isStaff(p):STAFF.includes(posF)?p.role===posF:!isStaff(p)&&(posF==='Sem posição'?!p.pos:p.pos===posF))).slice().sort((a,b)=>(isStaff(a)-isStaff(b))||(isStaff(a)?STAFF.indexOf(a.role)-STAFF.indexOf(b.role):0)||(+a.num||999)-(+b.num||999)||a.name.localeCompare(b.name));
-  $('#squad').innerHTML=list.map(p=>{const s=P[p.id];return `<button class="pc" data-id="${esc(p.id)}">
+  $('#squad').innerHTML=list.map(p=>{const s=P[p.id],ix=indNow(p,C);return `<button class="pc${ix?' off':''}" data-id="${esc(p.id)}">
     <div class="ph">${ph(p.id)?`<img src="${esc(ph(p.id))}" alt="">`:`<span class="ini">${esc(ini(p.name))}</span>`}<span class="shade"></span>${p.num?`<span class="pnum">${esc(p.num)}</span>`:''}${capBadge(p)}<span class="pname">${esc(nm1(p))}${nm2(p)?`<small>${esc(nm2(p))}</small>`:''}</span></div>
-    <div class="pinfo"><div class="row">${isStaff(p)?`<span class="chip gold">${esc(p.role)}</span>`:p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}</div>
+    <div class="pinfo"><div class="row">${isStaff(p)?`<span class="chip gold">${esc(p.role)}</span>`:p.pos?`<span class="chip">${esc(p.pos)}</span>`:'<span class="chip">Posição por definir</span>'}${p.status?`<span class="chip ${p.status==='Contratação'?'red':'blue'}">${esc(p.status)}</span>`:''}${ix?indChip(ix):amWarn(p,C)?'<span class="chip gold" title="Mais um amarelo e fica de castigo"><i class="cardY"></i>Aviso</span>':''}</div>
     ${isStaff(p)?'':`<div class="pst"><span><b>${s.g}</b>${s.g===1?'golo':'golos'}</span><span><b>${s.a}</b>assist.</span><span><i class="cardY"></i>${s.am}</span><span><i class="cardR"></i>${s.vm}</span></div>`}</div></button>`}).join('')+(posF==='Todas'?'<button class="addc" id="addC">+ Nova jogadora</button>':'');
 }
 $('#posFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;posF=b.dataset.p;renderSquad()});
@@ -559,6 +602,12 @@ function playerModal(id){$('#md').onclick=null;
   <label class="f">Posição<select id="mPos"><option value="">Por definir</option>${POS.map(o=>`<option ${o===p.pos?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Situação<select id="mSt"><option value="">—</option>${['Renovação','Contratação','Formação'].map(o=>`<option ${o===p.status?'selected':''}>${o}</option>`).join('')}</select></label>
   <label class="f">Clube anterior<input type="text" id="mFrom" value="${esc(p.from)}"></label>
+  <div class="f w indf"><span>Indisponibilidade</span><div class="fg" style="margin-top:6px">
+   <label class="f">Estado<select id="mInd"><option value="">Disponível</option>${INDT.map(o=>`<option ${indOf(p)&&p.ind.t===o?'selected':''}>${o}</option>`).join('')}</select></label>
+   <label class="f">Até (opcional)<input type="date" id="mIndAte" value="${esc(indOf(p)&&p.ind.ate||'')}"></label>
+   <label class="f w">Motivo (opcional)<input type="text" id="mIndN" maxlength="120" value="${esc(indOf(p)&&p.ind.nota||'')}" placeholder="ex.: entorse no tornozelo, viagem, castigo da federação"></label></div>
+   ${(()=>{const c=id&&(castigos().PEND[selSea()]||{})[p.id];return c?`<p class="note" style="margin-top:6px">Castigo automático no próximo jogo: ${esc(c)}.</p>`:''})()}
+   <p class="note" style="margin-top:6px">Sem data, fica até mudares para «Disponível». Nos jogos dentro deste período, aparece a cinzento nas convocadas. Toda a equipa vê o estado e o motivo.</p></div>
   <div style="display:flex;gap:18px;margin-top:22px"><label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mCap" ${capOf(p)==='C'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Capitã</label>
   <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:10px"><input type="checkbox" id="mSub" ${capOf(p)==='SC'?'checked':''} style="width:20px;height:20px;accent-color:var(--gold)"> Subcapitã</label></div>
   <div class="f w">Épocas em que jogou<div class="chk" id="mSea" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${S.seasons.filter(x=>!isSub(x.id)).map(x=>`<label><input type="checkbox" value="${x.id}" ${(id?(p.sea||[]):[plSea(selSea())]).includes(x.id)?'checked':''}> ${isSub(x.id)?esc(seaComp(x.id)):seaLabel(x.id)}</label>`).join('')}</div></div>
@@ -572,7 +621,9 @@ function playerModal(id){$('#md').onclick=null;
   $('#mSave').onclick=()=>{try{savePlayer()}catch(err){toast('Erro ao gravar: '+err.message)}};
   const savePlayer=()=>{const first=$('#mName').value.trim(),last=$('#mLast').value.trim();const name=[first,last].filter(Boolean).join(' ');if(!first){$('#mName').focus();toast('Escreve o primeiro nome da jogadora.');return}
     const sea=$$('#mSea input:checked').map(x=>x.value);if(!sea.length){toast('Escolhe pelo menos uma época.');return}
+    if($('#mInd').value&&$('#mIndAte').value&&$('#mIndAte').value<TODAY){toast('A data «Até» já passou: escolhe outra ou deixa em branco.');return}
     Object.assign(p,{sea,name,first,last,role:$('#mRole').value,num:$('#mNum').value.trim(),pos:$('#mPos').value,status:$('#mSt').value,from:$('#mFrom').value.trim(),notes:$('#mNotes').value});
+    {const t=$('#mInd').value,ate=$('#mIndAte').value;if(t){const old=indOf(p);p.ind={t,de:old&&old.t===t&&old.de?old.de:TODAY,ate:ate||'',nota:$('#mIndN').value.trim().slice(0,120)}}else delete p.ind}
     /* capitã / subcapitã valem para a época escolhida no topo; só uma de cada por época */
     const k=plSea(selSea()),c=$('#mCap').checked?'C':$('#mSub').checked?'SC':'';p.capS=Object.assign({},p.capS);if(c)p.capS[k]=c;else delete p.capS[k];
     if(c)S.players.forEach(o=>{if(o.id!==p.id&&o.capS&&o.capS[k]===c)delete o.capS[k]});
@@ -682,6 +733,7 @@ function gameModal(id,date){$('#md').onclick=null;
   if(!id&&isSub(selSea()))g0.sea=selSea();
   const g=clone(g0);let pubNow=false;const opps=[...new Set(['AR Areal','AST','ADC Reguenga',...S.games.map(x=>x.opp)])];
   const gSea=g0.sea||(g0.date?seasonOf(g0.date):selSea());/* só as jogadoras da época deste jogo (e quem já estiver registada nele) */
+  const CG=castigos();
   const sortedP=S.players.filter(p=>!isStaff(p)&&inPlantel(p,gSea)||g0.squad.includes(p.id)||g0.events.some(e=>e.p===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const evRows=()=>g.events.map((e,i)=>`<div class="ev" data-i="${i}"><select data-k="t">${Object.entries(EVT).map(([k,v])=>`<option value="${k}" ${k===e.t?'selected':''}>${v}</option>`).join('')}</select>
     <select data-k="p"><option value="">— jogadora —</option>${sortedP.map(p=>`<option value="${esc(p.id)}" ${p.id===e.p?'selected':''}>${esc(p.name)}${p.num?' #'+esc(p.num):''}</option>`).join('')}</select>
@@ -699,7 +751,8 @@ function gameModal(id,date){$('#md').onclick=null;
   <div class="h3" style="margin-top:16px">Golos, assistências, cartões e faltas</div><div id="gEv">${evRows()}</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-add="golo">+ Golo</button><button class="btn sm" data-add="assist">+ Assistência</button><button class="btn sm" data-add="amarelo"><i class="cardY"></i>Amarelo</button><button class="btn sm" data-add="vermelho"><i class="cardR"></i>Vermelho</button><button class="btn sm" data-add="falta">+ Falta</button></div>
   <div class="h3" style="margin-top:16px">Convocadas <button class="btn sm ghost" id="gAll">Todas</button></div>
-  <div class="chk" id="gSq">${sortedP.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${g.squad.includes(p.id)?'checked':''}>${esc(p.name)}${id&&g.status!=='done'?dispTag(g.id,p.id):''}</label>`).join('')}</div>${convExtra(g,id)}
+  <div class="chk" id="gSq">${sortedP.map(p=>{const ix=indGame(g0,p,CG),aw=g.status!=='done'&&!ix&&CG.n>1&&((CG.AM[gSea]||{})[p.id]||0)%CG.n===CG.n-1&&!S.games.some(o=>o.status!=='done'&&gSeaOf(o)===gSea&&o.date&&o.date<(g0.date||'9999'));
+    return `<label class="${ix?'indl':''}" title="${ix?esc(ix.t+(ix.nota?': '+ix.nota:'')):aw?'Mais um amarelo e fica de castigo':''}"><input type="checkbox" value="${esc(p.id)}" ${g.squad.includes(p.id)?'checked':''}><span class="lbn">${esc(p.name)}${ix?`<small>${esc(ix.t)}${ix.ate?' até '+dCurta(ix.ate):''}</small>`:aw?'<small class="amw">1 amarelo do castigo</small>':''}</span>${id&&g.status!=='done'?dispTag(g.id,p.id):''}</label>`}).join('')}</div>${convExtra(g,id)}
   <div class="mact"><button class="btn red" id="gSave">Guardar</button><button class="btn ghost" id="gCancel">Cancelar</button><span class="sp"></span>${id?'<button class="btn ghost" id="gDel">Apagar jogo</button>':''}</div>`);
   const ev=$('#gEv');
   ev.addEventListener('change',e=>{const r=e.target.closest('.ev');if(!r)return;g.events[+r.dataset.i][e.target.dataset.k]=e.target.value});
@@ -715,7 +768,8 @@ function gameModal(id,date){$('#md').onclick=null;
     Object.assign(g,{opp,round:$('#gRnd').value.trim().slice(0,60),comp:$('#gComp').value.trim(),date:$('#gDate').value,time:$('#gTime').value,venue:$('#gVen').value.trim(),status:st,where:$('#gWh').value,gf:gf===''?null:+gf,ga:ga===''?null:+ga,events:g.events.filter(e=>e.p),squad:$$('#gSq input:checked').map(c=>c.value)});
     const gl=g.events.filter(e=>e.t==='golo').length;
     const i=S.games.findIndex(x=>x.id===g.id);const novo=i<0;if(i>=0)S.games[i]=g;else S.games.push(g);
-    save(true);closeM();renderAll();if(pubNow){pubNow=false;convNotify(g)}else gameNotify(g,novo?null:g0);toast(gl>(g.gf||0)?'Atenção: há mais golos registados do que no resultado.':'Jogo guardado')};
+    const CI=castigos(),bad=g.status!=='done'?g.squad.map(pl).filter(p=>p&&indGame(g,p,CI)):[];
+    save(true);closeM();renderAll();if(pubNow){pubNow=false;convNotify(g)}else gameNotify(g,novo?null:g0);toast(gl>(g.gf||0)?'Atenção: há mais golos registados do que no resultado.':bad.length?'Atenção: '+bad.map(p=>nm1(p)+' ('+indGame(g,p,CI).t.toLowerCase()+')').join(', ')+(bad.length===1?' está convocada.':' estão convocadas.'):'Jogo guardado')};
   if($('#gDel'))$('#gDel').onclick=e=>confirmBtn(e.target,()=>{S.games=S.games.filter(x=>x.id!==g.id);save();closeM();renderAll();toast('Jogo apagado');
     if(useAuth()&&isEditor()&&g0.date&&g0.date>=TODAY&&g0.status!=='done'){const d=pd(g0.date);notify({titulo:'Jogo cancelado: '+(away(g0)?g0.opp+' vs FC Rebordões':'FC Rebordões vs '+g0.opp),corpo:`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${g0.time?' · '+g0.time:''}`,vista:'#jogos',tag:'jogo-'+g0.id})}});
 }
@@ -730,7 +784,11 @@ function renderStats(){
     $(el).innerHTML=r.map(x=>`<div class="br">${avatar(x.p)}<div class="bt"><i style="width:${x[k]/mx*100}%"></i><span>${esc(x.p.name)}</span></div><span class="bv">${x[k]}</span></div>`).join('')||'<p class="muted">Sem registos.</p>'};
   bars('g','#barG');bars('a','#barA');
   const dc=rows.filter(x=>x.am+x.vm>0).sort((a,b)=>(b.vm*2+b.am)-(a.vm*2+a.am));
-  $('#barC').innerHTML=dc.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span><i class="cardY"></i>${x.am} &nbsp;<i class="cardR"></i>${x.vm}</span></div>`).join('')||'<p class="muted">Nenhum cartão registado. Boa!</p>';
+  const CS=castigos(),n=CS.n,pend=CS.PEND[selSea()]||{};
+  const discNote=`<p class="note" style="margin-top:12px">${n?`Castigo de 1 jogo a cada ${n} amarelos e por cada expulsão.`:'Só as expulsões dão castigo (amarelos sem castigo).'}${isRO()?'':' <button type="button" class="btn sm ghost" id="amEdit">Mudar</button>'}</p>`
+    +SP().filter(p=>pend[p.id]).map(p=>`<div class="mini">${avatar(p)}<span class="n">${esc(p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(pend[p.id])}</span></span><span class="chip orange">Castigo</span></div>`).join('')
+    +SP().filter(p=>!pend[p.id]&&amWarn(p,CS)).map(p=>`<div class="mini">${avatar(p)}<span class="n">${esc(p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">Mais um amarelo e fica de castigo</span></span><span class="chip gold"><i class="cardY"></i>Aviso</span></div>`).join('');
+  $('#barC').innerHTML=(dc.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span><i class="cardY"></i>${x.am} &nbsp;<i class="cardR"></i>${x.vm}</span></div>`).join('')||'<p class="muted">Nenhum cartão registado. Boa!</p>')+discNote;
   const cols=[['name','Jogadora'],['num','Nº'],['pos','Posição'],['j','J'],['g','Golos'],['a','Assist.'],['gj','G/J'],['am','Amarelos'],['vm','Vermelhos'],['f','Faltas'],['as','Treinos']];
   const AT=attend();rows.forEach(r=>{const a=AT.A[r.p.id]||{p:0,n:0};r.at=a;r.as=a.n?a.p/a.n:-1;r.name=r.p.name;r.num=+r.p.num||0;r.pos=r.p.pos||'';r.gj=r.j?r.g/r.j:0});
   rows.sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):x-y)*sortD||b.g-a.g});
@@ -741,6 +799,7 @@ function renderStats(){
   $('#statNote').textContent=notes.join(' ');
 }
 $('#statTable').addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;if(sortK===k)sortD*=-1;else{sortK=k;sortD=['name','pos'].includes(k)?1:-1}renderStats()});
+$('#barC').addEventListener('click',e=>{if(e.target.closest('#amEdit'))amModal()});
 
 /* ================= POSTS PARA O INSTAGRAM ================= */
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
