@@ -1382,7 +1382,13 @@ async function loadDisp(){if(!useAuth()||!AUTH||!ROLE||dispBusy)return;dispBusy=
   catch(e){if(e.status===404||/disponibilidade|does not exist|schema cache/i.test(e.message||''))DISPOK=false}
   finally{dispBusy=false}}
 async function setDisp(ev,pid,resp){if(!DISPOK)return;if(!isEditor()&&pid!==ME)return;
-  const old=(DISP[ev]||{})[pid];(DISP[ev]=DISP[ev]||{})[pid]=resp;refreshDisp();
+  const old=(DISP[ev]||{})[pid];
+  /* voltar a tocar na opção já escolhida tira a resposta */
+  if(old===resp){delete DISP[ev][pid];refreshDisp();
+    try{await rest('/disponibilidade?evento=eq.'+encodeURIComponent(ev)+'&jogadora=eq.'+encodeURIComponent(pid),{method:'DELETE',headers:{Prefer:'return=minimal'}});toast('Resposta retirada.')}
+    catch(e){DISP[ev][pid]=old;refreshDisp();toast(e.offline?'Sem ligação: a resposta não foi retirada.':'Não foi possível retirar a resposta.')}
+    return}
+  (DISP[ev]=DISP[ev]||{})[pid]=resp;refreshDisp();
   try{await rest('/disponibilidade',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({evento:ev,jogadora:pid,resposta:resp})});toast('Resposta guardada: '+DSPL[resp])}
   catch(e){if(old)DISP[ev][pid]=old;else delete DISP[ev][pid];refreshDisp();toast(e.offline?'Sem ligação: a resposta não foi guardada.':'Não foi possível guardar a resposta.')}}
 function refreshDisp(){if(loaded){renderHome();if(location.hash==='#jogos')renderGames()}
