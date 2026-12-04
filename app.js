@@ -486,9 +486,9 @@ function renderHome(){
   if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
-    <div class="count" id="countdown"></div>${dispHud(nx)}</div>`}
+    <div class="count" id="countdown"></div></div>`}
   else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">${esc(seaTitle(selSea()))}</span><h2 style="margin-top:18px">${isSub(selSea())?'Competição terminada':'Época terminada'}</h2><p class="muted">Estás a ver os dados ${isSub(selSea())?'da '+esc(seaComp(selSea())):'da época '+seaLabel(selSea())}. Muda de época no topo.</p></div>`;
-  else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div>${dispHud(null)}</div>`;
+  else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
     <div class="res"><span class="score">${scH(last,' - ')}</span><div><b>${vsHTML(last)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
@@ -623,7 +623,12 @@ function renderGames(){
     <span class="sc">${r?`${scH(g,'-')}<span class="tag ${r}">${r}</span>`:'<span class="chip red">Agendado</span>'}</span></button>`};
   const evs=S.agenda.filter(e=>e.date>=TODAY&&seasonOf(e.date)===seaBase(selSea())).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
-  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(item).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(eitem).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
+  /* votação discreta: "Vais?" Vou / Não vou (quem tem a conta ligada) e contagem (equipa técnica) */
+  const vstrip=id=>{if(!useAuth()||!DISPOK)return '';const x=findEv(id);if(!x)return '';const mine=ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME);let v='';
+    if(mine)v+=`<span class="dhl">Vais?</span>${dispBtns(id,ME)}`;
+    if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} por responder</span></button>`}
+    return v?`<div class="vst" id="vst-${esc(id)}">${v}</div>`:''};
+  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(e=>eitem(e)+(e.type==='Treino'?vstrip(e.id):'')).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
 $('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('#calMes').value,sea=seasonOf(calKey(y,m));
   if(!S.seasons.some(x=>x.id===sea)){toast('Não há época '+seaLabel(sea)+' na app.');renderGames();return}
@@ -1352,6 +1357,10 @@ const DSPL={vou:'Vou',nao:'Não vou',talvez:'Talvez'},DSPI={vou:'✓',nao:'✗',
 let DISP={},DISPOK=false,ME=null,dispBusy=false;
 const isEditor=()=>!useAuth()||ROLE==='admin'||ROLE==='tecnica';
 const SAFEEV=/^[A-Za-z0-9_-]{1,60}$/;
+/* ao tocar numa notificação (…/?votar=<id>#jogos) abre a votação desse jogo ou treino */
+(()=>{let v=null;try{v=new URLSearchParams(location.search).get('votar')}catch(e){}if(!v||!SAFEEV.test(v))return;
+  try{history.replaceState(null,'',location.pathname+'#jogos')}catch(e){}let n=0;
+  const go=()=>{if(++n>60)return;if(!loaded||!DISPOK||!findEv(v))return setTimeout(go,500);if(location.hash!=='#jogos')location.hash='#jogos';setTimeout(()=>dispModal(v),150)};go()})();
 const addDays=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 /* próximos jogos e treinos (todas as competições), nas próximas 3 semanas */
 function dispEvents(days){const lim=addDays(TODAY,days||21);
@@ -1369,14 +1378,14 @@ async function loadDisp(){if(!useAuth()||!AUTH||!ROLE||dispBusy)return;dispBusy=
   try{if(!DISPOK)await loadMe();if(!DISPOK)return;
     const ids=[...new Set(dispEvents(45).map(x=>x.id).concat(S.games.filter(g=>g.date&&g.date>=addDays(TODAY,-30)).map(g=>g.id),S.agenda.filter(e=>e.type==='Treino'&&e.date>=addDays(TODAY,-30)).map(e=>e.id)))].filter(i=>SAFEEV.test(i)).slice(0,150);
     const D={};if(ids.length){const r=await rest('/disponibilidade?select=evento,jogadora,resposta&evento=in.('+ids.join(',')+')');(r||[]).forEach(o=>{(D[o.evento]=D[o.evento]||{})[o.jogadora]=o.resposta})}
-    DISP=D;if(location.hash===''||location.hash==='#inicio')renderHome()}
+    DISP=D;if(location.hash===''||location.hash==='#inicio')renderHome();if(location.hash==='#jogos')renderGames()}
   catch(e){if(e.status===404||/disponibilidade|does not exist|schema cache/i.test(e.message||''))DISPOK=false}
   finally{dispBusy=false}}
 async function setDisp(ev,pid,resp){if(!DISPOK)return;if(!isEditor()&&pid!==ME)return;
   const old=(DISP[ev]||{})[pid];(DISP[ev]=DISP[ev]||{})[pid]=resp;refreshDisp();
   try{await rest('/disponibilidade',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({evento:ev,jogadora:pid,resposta:resp})});toast('Resposta guardada: '+DSPL[resp])}
   catch(e){if(old)DISP[ev][pid]=old;else delete DISP[ev][pid];refreshDisp();toast(e.offline?'Sem ligação: a resposta não foi guardada.':'Não foi possível guardar a resposta.')}}
-function refreshDisp(){if(loaded)renderHome();
+function refreshDisp(){if(loaded){renderHome();if(location.hash==='#jogos')renderGames()}
   $$('#md [data-dspw]').forEach(w=>{w.outerHTML=dispBtns(w.dataset.dspw,w.dataset.p)});$$('#md [data-dsps]').forEach(w=>{const x=findEv(w.dataset.dsps);if(x)w.innerHTML=dispSummary(x)});
   $$('#md [data-dspt]').forEach(t=>{const [ev,p]=t.dataset.dspt.split('|');t.outerHTML=dispTag(ev,p)})}
 function findEv(id){const g=S.games.find(x=>x.id===id);if(g)return {id,k:'g',date:g.date,time:g.time||'',g};const e=S.agenda.find(x=>x.id===id);return e?{id,k:'e',date:e.date,time:e.time||'',e}:null}
@@ -1410,7 +1419,7 @@ function dispCard(){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21).sl
 /* lista completa de um jogo ou treino (equipa técnica pode responder por uma jogadora) */
 function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;const ps=evPlayers(x).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const r=DISP[id]||{};
   const grp=k=>ps.filter(p=>dkey(r[p.id])===k);
-  openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p><div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
+  openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p>${ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME)?`<div class="vst" style="justify-content:flex-start;margin:4px 0 12px"><span class="dhl">Vais?</span>${dispBtns(id,ME)}</div>`:''}<div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
     ${['vou','nao','sem'].map(k=>{const l=grp(k);return l.length?`<div class="h3" style="margin-top:12px">${k==='sem'?'Sem resposta':DSPL[k]} (${l.length})</div>${l.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''}).join('')}
     ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${dkey(r[p.id])!=='sem'?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);

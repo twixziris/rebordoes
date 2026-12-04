@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
       res.push(await sendAll({
         title: "Hoje há jogo! 🔴🔵",
         body: casa + (g.time ? " · " + clean(g.time, 5) : "") + (g.venue ? " · " + clean(g.venue, 60) : ""),
-        url: APP + "#jogos", tag: "jogo-" + clean(g.id, 60),
+        url: APP + "?votar=" + encodeURIComponent(clean(g.id, 60)) + "#jogos", tag: "jogo-" + clean(g.id, 60),
       }));
     }
     // treinos: no próprio dia, aviso do treino; no dia anterior, pedido para responder se vão
@@ -86,14 +86,14 @@ Deno.serve(async (req) => {
       res.push(await sendAll({
         title: "Hoje há treino! ⚽",
         body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") || "Vê os detalhes na app.",
-        url: APP + "#inicio", tag: "treino-" + clean(e.id, 60),
+        url: APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos", tag: "treino-" + clean(e.id, 60),
       }));
     }
     for (const e of amanhaT) {
       res.push(await sendAll({
         title: "Amanhã há treino: vais? 🗳️",
         body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") + " — responde na app se vais ou não vais.",
-        url: APP + "#inicio", tag: "votar-" + clean(e.id, 60),
+        url: APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos", tag: "votar-" + clean(e.id, 60),
       }));
     }
     return out({ jogos: jogos.length, treinosHoje: hojeT.length, treinosAmanha: amanhaT.length, res });
