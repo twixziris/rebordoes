@@ -355,6 +355,9 @@ const DIA=['dom','seg','ter','qua','qui','sex','sáb'];
 const DIAL=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
 function pd(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
 function fmtLong(g){const d=pd(g.date);if(!d)return 'Data por confirmar';return DIAL[d.getDay()]+', '+d.getDate()+' de '+MESL[d.getMonth()]+(g.time?' · '+g.time:'')}
+/* jogo do cartão do Início: o próximo, mas um jogo que já começou fica lá até se lançar o resultado */
+const heroGame=()=>S.games.filter(g=>g.status!=='done'&&g.date&&inSel(g)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
+const gStart=g=>{const d=pd(g.date);if(g.time){const [hh,mm]=g.time.split(':');d.setHours(+hh||0,+mm||0)}else d.setHours(12);return d};
 const upcoming=()=>S.games.filter(g=>g.status!=='done'&&g.date&&g.date>=TODAY&&inSel(g)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 const doneGames=()=>S.games.filter(g=>g.status==='done'&&inSel(g)).sort((a,b)=>(a.date||'0000').localeCompare(b.date||'0000'));
 const resL=g=>g.gf>g.ga?'V':g.gf<g.ga?'D':'E';
@@ -495,9 +498,9 @@ function readImg(file,W,H,mode){return new Promise((res,rej)=>{const fr=new File
 /* ================= INÍCIO ================= */
 function oppBadge(n){const lg=oppLogo(n);if(lg)return `<span class="badge lg"><img src="${esc(lg)}" alt=""></span>`;const s=String(n||'?').replace(/\(.*\)/,'').trim();const w=s.split(/\s+/);const t=w[0].length<=4?w[0]:ini(s);return `<span class="badge">${esc(t.slice(0,4))}</span>`}
 function renderHome(){
-  const nx=upcoming()[0],{P,T}=stats(),dg=doneGames(),last=dg[dg.length-1];
+  const nx=heroGame(),{P,T}=stats(),dg=doneGames(),last=dg[dg.length-1];
   let h='<div class="hero">';
-  if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
+  if(nx){h+=`<div class="next"><span class="lab" id="nxLab">${gStart(nx)<=new Date()?'Jogo a decorrer':'Próximo jogo'}${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
     <div class="count" id="countdown"></div></div>`}
@@ -516,9 +519,11 @@ function renderHome(){
   <div class="card"><div class="h3">Treino de hoje</div><p class="muted" style="margin-top:0">O quadro tático tem ${PRE.length} jogadas prontas a mostrar: sistemas 3-1, 4-0 e 2-2, saída de bola, defesa, 5x4 com guarda-redes avançado, bolas paradas e transições.</p><a class="btn red" href="#tatica">Abrir quadro tático</a></div></div>`;
   $('#v-inicio').innerHTML=h;tick();
 }
-function tick(){const el=$('#countdown');if(!el)return;const nx=upcoming()[0];if(!nx)return;
-  const d=pd(nx.date);if(nx.time){const [hh,mm]=nx.time.split(':');d.setHours(+hh||0,+mm||0)}else d.setHours(12);
-  let ms=Math.max(0,d-new Date());const D=Math.floor(ms/864e5);ms-=D*864e5;const H=Math.floor(ms/36e5);ms-=H*36e5;const M=Math.floor(ms/6e4);
+function tick(){const el=$('#countdown');if(!el)return;const nx=heroGame();if(!nx)return;
+  const d=gStart(nx);let ms=d-new Date();
+  /* o cronómetro chegou a 0: o jogo fica no cartão até se lançar o resultado */
+  if(ms<=0){const lab=$('#nxLab');if(lab&&/^Próximo jogo/.test(lab.textContent))lab.firstChild.textContent=lab.firstChild.textContent.replace('Próximo jogo','Jogo a decorrer');
+    el.innerHTML=`<div class="live"><b>${new Date()-d<2*36e5?'A decorrer':'À espera do resultado'}</b>${isEditor()?`<button type="button" class="btn sm red" data-resg="${esc(nx.id)}">Lançar resultado</button>`:''}</div>`;return}const D=Math.floor(ms/864e5);ms-=D*864e5;const H=Math.floor(ms/36e5);ms-=H*36e5;const M=Math.floor(ms/6e4);
   el.innerHTML=`<div><b>${D}</b><span>${D===1?'dia':'dias'}</span></div><div><b>${H}</b><span>horas</span></div><div><b>${M}</b><span>min</span></div>`}
 setInterval(tick,30000);
 
@@ -527,7 +532,7 @@ let posF='Todas';
 function renderSquad(){
   const {P}=stats();
   /* quem não pode ir ao próximo jogo (lesões, castigos, ausências) */
-  const nx=upcoming()[0],box=$('#indBox');
+  const nx=heroGame(),box=$('#indBox');
   if(box){const lst=SP().map(p=>({p,x:nx?indGame(nx,p):indNow(p)})).filter(o=>o.x);
     box.innerHTML=lst.length?`<div class="card indbox"><div class="h3 indt">${nx?'Indisponíveis para o próximo jogo<small>'+esc(nx.opp)+' · '+dCurta(nx.date)+'</small>':'Indisponíveis'}</div>
     ${lst.map(o=>`<div class="mini">${avatar(o.p)}<span class="n">${esc(o.p.name)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(o.x.nota||o.x.t)}</span></span>${indChip(o.x,1)}</div>`).join('')}</div>`:''}
@@ -1459,7 +1464,8 @@ function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;con
     ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${dkey(r[p.id])!=='sem'?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
   $('#dmX').onclick=closeM;$('#dmGame').onclick=()=>x.k==='g'?gameModal(id):eventModal(id)}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
+document.addEventListener('click',e=>{const rg=e.target.closest('[data-resg]');if(rg){e.preventDefault();gameModal(rg.dataset.resg);return}
+  const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
   if(e.target.closest('#dispAll')){e.preventDefault();dispAllModal();return}
   const v=e.target.closest('[data-dspev]');if(v){dispModal(v.dataset.dspev);return}
   if(e.target.closest('#pushHome'))pushOn().then(()=>{renderHome();if($('#md .dspcard'))dispAllModal()})},true);
