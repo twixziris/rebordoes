@@ -1507,8 +1507,12 @@ async function pushBox(){const el=$('#pushBox');if(!el)return;
   if(!pushOK()){el.innerHTML=`<p class="muted" style="margin:0">${isIOS()&&!standalone()?'No iPhone as notificações só funcionam com a app instalada no ecrã principal (Partilhar → Adicionar ao ecrã principal). Depois abre a app pelo ícone e volta aqui.':'Este browser não deixa receber notificações.'}</p>`;return}
   const s=await pushSub().catch(()=>null);const on=!!s&&Notification.permission==='granted';
   el.innerHTML=`<p class="muted" style="margin:0 0 8px">${on?'Estão ligadas neste telemóvel: recebes a convocatória, as mudanças de treino, o lembrete no dia do jogo, o aviso no dia do treino e, na véspera de cada treino, o pedido para responderes se vais.':Notification.permission==='denied'?'Estão bloqueadas nas definições do telemóvel para esta app.':'Recebe a convocatória, as mudanças de treino e um lembrete no dia do jogo.'}</p>
-    <button class="btn ${on?'ghost':'red'}" id="pushTg">${on?'Desligar notificações':'Ativar notificações'}</button>`;
-  $('#pushTg').onclick=async()=>{if(on)await pushOff();else await pushOn();pushBox()}}
+    <div class="mact" style="margin-top:0"><button class="btn ${on?'ghost':'red'}" id="pushTg">${on?'Desligar notificações':'Ativar notificações'}</button>${on?'<button class="btn" id="pushTest">Enviar notificação de teste</button>':''}</div>`;
+  $('#pushTg').onclick=async()=>{if(on)await pushOff();else await pushOn();pushBox()};
+  /* teste: só chega aos telemóveis desta conta */
+  if($('#pushTest'))$('#pushTest').onclick=async()=>{try{const tok=await authToken();const r=await fetch(API('/functions/v1/notificar'),{method:'POST',headers:{apikey:SUPA.key,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({teste:true})});
+      const j=await r.json().catch(()=>null);toast(r.ok&&j?(j.enviados?`Notificação de teste enviada para ${j.enviados} ${j.enviados===1?'aparelho teu':'aparelhos teus'}.`:'Não há aparelhos teus com notificações ligadas.'):r.status===403?'Só a equipa técnica pode enviar o teste.':'Não foi possível enviar o teste.')}
+    catch(e){toast('Não foi possível enviar o teste (sem ligação).')}}}
 
 /* ================= CARTAZ DE DIA DE JOGO E RESULTADO FINAL ================= */
 /* o cartaz pré-definido do clube (azul-marinho, riscas, losango, atleta recortada, patrocinadores),

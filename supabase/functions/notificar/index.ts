@@ -28,8 +28,9 @@ const db = (path: string, init: RequestInit = {}) =>
   });
 const clean = (s: unknown, n: number) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
 
-async function sendAll(msg: { title: string; body: string; url: string; tag: string }) {
-  const r = await db("/push_subs?select=endpoint,sub");
+async function sendAll(msg: { title: string; body: string; url: string; tag: string }, soUser?: string) {
+  // soUser: só os telemóveis dessa conta (notificação de teste)
+  const r = await db("/push_subs?select=endpoint,sub" + (soUser ? "&user_id=eq." + encodeURIComponent(soUser) : ""));
   const subs: { endpoint: string; sub: webpush.PushSubscription }[] = r.ok ? await r.json() : [];
   let ok = 0;
   await Promise.all(subs.map(async (s) => {
@@ -120,6 +121,9 @@ Deno.serve(async (req) => {
   const m = await db("/members?select=role&user_id=eq." + encodeURIComponent(uid));
   const role = m.ok ? (await m.json())[0]?.role : null;
   if (role !== "admin" && role !== "tecnica") return out({ erro: "sem acesso" }, 403);
+  if (body.teste === true) {
+    return out(await sendAll({ title: "Notificação de teste 🔔", body: "Está tudo a funcionar! Toca aqui para abrir a app.", url: APP + "#inicio", tag: "teste" }, uid));
+  }
   const title = clean(body.titulo, 80), text = clean(body.corpo, 240);
   if (!title) return out({ erro: "falta o título" }, 400);
   const hash = /^#[a-z]{1,20}$/.test(String(body.vista || "")) ? String(body.vista) : "#inicio";
