@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
     for (const e of amanhaT) {
       res.push(await sendAll({
         title: "Amanhã há treino: vais? 🗳️",
-        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") + " — responde na app se vais, não vais ou talvez.",
+        body: [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ") + " — responde na app se vais ou não vais.",
         url: APP + "#inicio", tag: "votar-" + clean(e.id, 60),
       }));
     }
