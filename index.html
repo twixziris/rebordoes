@@ -164,7 +164,7 @@ textarea{min-height:80px;resize:vertical}
 .cg .dn{font-size:11.5px;color:var(--mute);text-align:center;font-weight:700;padding:4px 0}
 .cg{gap:0}
 .cg .dn{padding:0 0 8px}
-.cg button{height:clamp(66px,8.4vw,82px);overflow:visible;border:0;border-top:1px solid var(--line);border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;font-weight:600;font-size:13px;padding:6px 0 0;color:var(--ink)}
+.cg button{height:auto;min-height:clamp(74px,8.4vw,86px);overflow:hidden;padding-bottom:6px!important;border:0;border-top:1px solid var(--line);border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;font-weight:600;font-size:13px;padding:6px 0 0;color:var(--ink)}
 .cg button:hover{background:rgba(255,255,255,.035)}
 .cg button.out{opacity:.22}
 .cg .dnum{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;line-height:1}
@@ -173,6 +173,7 @@ textarea{min-height:80px;resize:vertical}
 .cg .lgs img{width:clamp(22px,3vw,30px);height:clamp(22px,3vw,30px);object-fit:contain}
 .cg .gdot{width:7px;height:7px;border-radius:50%;background:var(--red);margin-top:8px}
 .cg .gsc{font-size:10.5px;font-weight:700;color:var(--mute);line-height:1}
+@media(max-width:600px){.cg button{gap:2px;min-height:76px}.cg .dnum{width:22px;height:22px}.cg .lgs img{width:24px;height:24px}.cg .gsc{font-size:10px;white-space:nowrap}}
 .leg{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
 .leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--red)}
 .leg span.d::before{background:var(--blue)}
@@ -432,6 +433,6 @@ body.ro #crestBtn{pointer-events:none}
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="bulkIn" accept="image/*" multiple hidden>
 
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
