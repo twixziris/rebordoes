@@ -486,9 +486,9 @@ function renderHome(){
   if(nx){h+=`<div class="next"><span class="lab">Próximo jogo${nx.comp?' · '+esc(nx.comp):''}${nx.round?' · '+esc(nx.round):''}</span>
     <div class="vs">${(()=>{const a=`<div class="side"><span class="badge crestb">${crestHTML()}</span>FC Rebordões</div>`,b=`<div class="side">${oppBadge(nx.opp)}${esc(nx.opp)}</div>`;return away(nx)?b+'<span class="x">VS</span>'+a:a+'<span class="x">VS</span>'+b})()}</div>
     <div class="meta"><span>${esc(fmtLong(nx))}</span>${nx.venue?`<span>${esc(nx.venue)}</span>`:''}</div>
-    <div class="count" id="countdown"></div></div>`}
+    <div class="count" id="countdown"></div>${dispHud(nx)}</div>`}
   else if(selSea()<CURSEA)h+=`<div class="next"><span class="lab">${esc(seaTitle(selSea()))}</span><h2 style="margin-top:18px">${isSub(selSea())?'Competição terminada':'Época terminada'}</h2><p class="muted">Estás a ver os dados ${isSub(selSea())?'da '+esc(seaComp(selSea())):'da época '+seaLabel(selSea())}. Muda de época no topo.</p></div>`;
-  else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div></div>`;
+  else h+=`<div class="next"><span class="lab">Próximo jogo</span><h2 style="margin-top:18px">Sem jogos marcados</h2><p class="muted">Marca o próximo jogo no separador Jogos.</p><div style="margin-top:auto"><a class="btn red" href="#jogos">Marcar jogo</a></div>${dispHud(null)}</div>`;
   h+='<div class="stackc">';
   if(last){const r=resL(last);h+=`<div class="card"><div class="h3">Último resultado <span class="tag ${r}">${RESW[r]}</span></div>
     <div class="res"><span class="score">${scH(last,' - ')}</span><div><b>${vsHTML(last)}</b><div class="muted" style="font-size:13px">${esc(last.date?fmtLong(last):'Data por confirmar')}</div></div></div></div>`}
@@ -500,7 +500,7 @@ function renderHome(){
   h+=`<div class="grid3"><div class="card"><div class="h3">Melhores marcadoras</div>${top.map(x=>`<div class="mini">${avatar(x.p)}<span class="n">${esc(x.p.name)}</span><span class="v">${x.s.g}</span></div>`).join('')||'<p class="muted">Ainda sem golos registados.</p>'}</div>
   <div class="card"><div class="h3">Agenda</div>${ups.map(x=>{if(x.k==='g'){const g=x.g;return `<div class="mini"><span class="av" style="background:var(--panel2)">${pd(g.date).getDate()}</span><span class="n">${ml(g.opp)}${esc(g.opp)}<br><span class="muted" style="font-size:12px;font-weight:600">Jogo · ${DIA[pd(g.date).getDay()]}, ${pd(g.date).getDate()} ${MES[pd(g.date).getMonth()]}${g.time?' · '+esc(g.time):''}</span></span></div>`}const e=x.e;return `<div class="mini"><span class="av" style="background:var(--panel2);box-shadow:inset 0 0 0 3px ${ecol(e.type)}">${pd(e.date).getDate()}</span><span class="n">${esc(e.title||e.type)}<br><span class="muted" style="font-size:12px;font-weight:600">${esc(e.type)} · ${DIA[pd(e.date).getDay()]}, ${pd(e.date).getDate()} ${MES[pd(e.date).getMonth()]}${e.time?' · '+esc(e.time):''}</span></span></div>`}).join('')||'<p class="muted">Nada marcado.</p>'}<a class="btn sm ghost" href="#jogos" style="margin-top:8px">Ver calendário</a></div>
   <div class="card"><div class="h3">Treino de hoje</div><p class="muted" style="margin-top:0">O quadro tático tem ${PRE.length} jogadas prontas a mostrar: sistemas 3-1, 4-0 e 2-2, saída de bola, defesa, 5x4 com guarda-redes avançado, bolas paradas e transições.</p><a class="btn red" href="#tatica">Abrir quadro tático</a></div></div>`;
-  $('#v-inicio').innerHTML=dispCard()+h;tick();
+  $('#v-inicio').innerHTML=h;tick();
 }
 function tick(){const el=$('#countdown');if(!el)return;const nx=upcoming()[0];if(!nx)return;
   const d=pd(nx.date);if(nx.time){const [hh,mm]=nx.time.split(':');d.setHours(+hh||0,+mm||0)}else d.setHours(12);
@@ -1385,6 +1385,14 @@ const dispSummary=x=>{const c=dispCount(x);return `<span class="dsc vou">${DSPI.
 const dispBtns=(ev,pid)=>{const cur=(DISP[ev]||{})[pid];return `<span class="dspb" data-dspw="${esc(ev)}" data-p="${esc(pid)}">${['vou','talvez','nao'].map(r=>`<button type="button" class="${r}${cur===r?' on':''}" data-dsp="${esc(ev)}|${esc(pid)}|${r}" aria-pressed="${cur===r}">${DSPL[r]}</button>`).join('')}</span>`};
 const dispTag=(ev,pid)=>{if(!DISPOK)return '';const r=(DISP[ev]||{})[pid];return `<span class="dspt ${r||'sem'}" data-dspt="${esc(ev)}|${esc(pid)}" title="${r?DSPL[r]:'Sem resposta'}">${r?DSPI[r]:'·'}</span>`};
 /* cartão no Início: a jogadora responde; a equipa técnica vê a contagem */
+/* disponibilidade discreta no cartão do próximo jogo: "Vais?" + contagem (equipa técnica) + botão para a lista completa */
+function dispHud(nx){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21);const mine=ME&&pl(ME);
+  const pend=mine?evs.filter(x=>!(DISP[x.id]||{})[ME]).length:0;let h='';
+  if(nx&&mine)h+=`<span class="dhl">Vais?</span>${dispBtns(nx.id,ME)}`;
+  const fx=nx&&findEv(nx.id);if(fx&&isEditor()){const c=dispCount(fx);h+=`<button type="button" class="dhs" data-dspev="${esc(nx.id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="talvez">? ${c.talvez}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} sem resposta</span></button>`}
+  if(evs.length||mine)h+=`<button type="button" class="dhm" id="dispAll">${pend?`Disponibilidade · <b>${pend}</b> por responder`:'Disponibilidade'}</button>`;
+  return h?`<div class="dhud">${h}</div>`:''}
+function dispAllModal(){$('#md').onclick=null;openM(`<h3>Disponibilidade</h3><p class="muted" style="margin-top:-6px">Jogos e treinos das próximas 3 semanas.</p>${dispCard()||'<p class="muted">Não há nada marcado.</p>'}<div class="mact"><span class="sp"></span><button class="btn ghost" id="daX">Fechar</button></div>`,true);$('#daX').onclick=closeM}
 function dispCard(){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21).slice(0,6);
   const push=pushOK()&&typeof Notification!=='undefined'&&Notification.permission==='default'?`<button class="btn sm ghost" id="pushHome" style="margin-top:10px">🔔 Ativar notificações</button>`:
     (isIOS()&&!standalone()?'<p class="note" style="margin:10px 0 0">Para receberes notificações no iPhone, instala a app no ecrã principal.</p>':'');
@@ -1406,8 +1414,9 @@ function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;con
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
   $('#dmX').onclick=closeM;$('#dmGame').onclick=()=>x.k==='g'?gameModal(id):eventModal(id)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
+  if(e.target.closest('#dispAll')){e.preventDefault();dispAllModal();return}
   const v=e.target.closest('[data-dspev]');if(v){dispModal(v.dataset.dspev);return}
-  if(e.target.closest('#pushHome'))pushOn().then(()=>renderHome())},true);
+  if(e.target.closest('#pushHome'))pushOn().then(()=>{renderHome();if($('#md .dspcard'))dispAllModal()})},true);
 /* atualiza as respostas: ao entrar, ao voltar à app e de minuto a minuto */
 (function dispLoop(){const go=()=>{if(loaded&&ROLE)loadDisp()};setTimeout(function w(){if(loaded&&ROLE){go();setInterval(()=>{if(document.visibilityState==='visible')go()},60000)}else setTimeout(w,700)},700);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')go()})})();

@@ -282,6 +282,13 @@ svg text{font-family:"Barlow Condensed",sans-serif;font-weight:700}
 .credit b{color:rgba(255,255,255,.85);font-weight:800}
 @media print{.credit{display:none}}
 .dspcard{margin-bottom:16px}
+.dhud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:16px;position:relative;z-index:1}
+.dhud .dspb{width:auto!important}.dhud .dspb button{flex:0 0 auto!important;min-height:30px;padding:5px 12px;font-size:12px}
+.dhl{font-weight:800;font-size:13px;color:#dbe3ff}
+.dhs,.dhm{font:inherit;font-size:12px;font-weight:700;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#dbe3ff;padding:6px 12px;min-height:30px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.dhs:hover,.dhm:hover{background:rgba(255,255,255,.12)}
+.dhs .vou{color:#2fbf71}.dhs .talvez{color:#f2c14e}.dhs .nao{color:#ff6b7d}.dhs span{opacity:.7;font-weight:600}
+.dhm b{color:#f2c14e}
 .dsprow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1));width:100%;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit;text-align:left}
 .dsprow:last-of-type{border-bottom:0}button.dsprow{cursor:pointer}
 .dspi{flex:1;min-width:0;display:flex;flex-direction:column}.dspi b{font-size:14.5px}.dspi small{color:#aab8e0;font-weight:600;font-size:12.5px}
@@ -433,6 +440,6 @@ body.ro #crestBtn{pointer-events:none}
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="bulkIn" accept="image/*" multiple hidden>
 
-<script src="app.js?v=51"></script>
+<script src="app.js?v=52"></script>
 </body>
 </html>
