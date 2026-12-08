@@ -1539,6 +1539,24 @@ async function notify(p){if(!useAuth()||!AUTH)return;
     if(r.ok&&j)setTimeout(()=>toast(j.total?`Aviso enviado para ${j.enviados} ${j.enviados===1?'telemóvel':'telemóveis'}.`:'Aviso pronto, mas ainda ninguém ativou as notificações.'),1600);
     else setTimeout(()=>toast('Não foi possível enviar o aviso'+(r.status===404?': falta instalar a função «notificar» no Supabase.':'.')),1600)}
   catch(e){setTimeout(()=>toast('Não foi possível enviar o aviso (sem ligação).'),1600)}}
+/* quem não tem as notificações ligadas: janela a pedir para ativar, sempre que abre a app (uma vez por abertura) */
+let pushAsked=false;
+async function pushPrompt(){if(pushAsked||inClaude()||!useAuth()||!AUTH||!ROLE)return;
+  try{if(sessionStorage.getItem('fcr-pushask'))return}catch(e){}
+  if($('#ov').classList.contains('on')){setTimeout(pushPrompt,4000);return}
+  let kind=null;
+  if(pushOK()){const p=Notification.permission;if(p==='denied')kind='bloq';else{let sub=null;try{sub=await pushSub()}catch(e){}if(!(p==='granted'&&sub))kind='ativar'}}
+  else if(isIOS()&&!standalone())kind='ios';
+  if(!kind)return;pushAsked=true;try{sessionStorage.setItem('fcr-pushask','1')}catch(e){}
+  if($('#ov').classList.contains('on'))return;
+  const txt={ativar:'Ativa as notificações para receberes a convocatória, as mudanças de treino e os lembretes para responderes se vais.',
+    bloq:'As notificações estão bloqueadas para esta app. Para as ligares, vai às definições do telemóvel (ou do browser), procura esta app/site e permite as notificações.',
+    ios:'No iPhone, as notificações só funcionam com a app instalada: toca em Partilhar <b>⎋</b> → <b>Adicionar ao ecrã principal</b> e depois abre a app pelo ícone.'}[kind];
+  openM(`<div style="text-align:center;padding:6px 4px 0"><div style="font-size:42px;line-height:1">🔔</div><h3 style="margin:10px 0 8px">Ativar notificações</h3><p class="muted" style="margin:0 auto;max-width:420px;line-height:1.45">${txt}</p></div>
+    <div class="mact" style="justify-content:center">${kind==='ativar'?'<button class="btn red" id="ppOn">Ativar notificações</button>':''}<button class="btn ghost" id="ppNo">${kind==='ativar'?'Agora não':'Fechar'}</button></div>`,true);
+  $('#ppNo').onclick=closeM;
+  if($('#ppOn'))$('#ppOn').onclick=async()=>{$('#ppOn').disabled=true;await pushOn();closeM();try{renderHome()}catch(e){}}}
+(function(){setTimeout(function w(){if(loaded&&ROLE&&AUTH)setTimeout(pushPrompt,1500);else setTimeout(w,800)},1000)})();
 async function pushBox(){const el=$('#pushBox');if(!el)return;
   if(!pushOK()){el.innerHTML=`<p class="muted" style="margin:0">${isIOS()&&!standalone()?'No iPhone as notificações só funcionam com a app instalada no ecrã principal (Partilhar → Adicionar ao ecrã principal). Depois abre a app pelo ícone e volta aqui.':'Este browser não deixa receber notificações.'}</p>`;return}
   const s=await pushSub().catch(()=>null);const on=!!s&&Notification.permission==='granted';
