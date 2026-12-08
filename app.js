@@ -655,8 +655,8 @@ function renderGames(){
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   /* votação discreta: "Vais?" Vou / Não vou (quem tem a conta ligada) e contagem (equipa técnica) */
   const vstrip=id=>{if(!useAuth()||!DISPOK)return '';const x=findEv(id);if(!x)return '';const mine=ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME);let v='';
-    if(mine)v+=`<span class="dhl">Vais?</span>${dispBtns(id,ME)}`;
-    if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} por responder</span></button>`}
+    if(mine)v+=`<span class="vme"><span class="dhl">Vais?</span>${dispBtns(id,ME)}</span>`;
+    if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai · ${c.sem} por responder"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem}<i> por responder</i></span></button>`}
     return v?`<div class="vst" id="vst-${esc(id)}">${v}</div>`:''};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,3).map(e=>eitem(e)+vstrip(e.id)).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>3?`<p class="note">E mais ${evs.length-3} ${evs.length-3===1?'evento':'eventos'} no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }

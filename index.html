@@ -300,7 +300,16 @@ svg text{font-family:"Barlow Condensed",sans-serif;font-weight:700}
 .dhs:hover,.dhm:hover{background:rgba(255,255,255,.12)}
 .dhs .vou{color:#2fbf71}.dhs .talvez{color:#f2c14e}.dhs .nao{color:#ff6b7d}.dhs span{opacity:.7;font-weight:600}
 .dhm b{color:#f2c14e}
-.vst{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:-2px 0 12px;padding:0 4px}.vst .dspb{width:auto!important}.vst .dspb button{flex:0 0 auto!important;min-height:28px;padding:4px 12px;font-size:12px}
+/* votação: barra fina colada ao fundo do cartão */
+.gi:has(+.vst){margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
+.vst{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 10px;padding:6px 10px 7px 12px;background:rgba(255,255,255,.035);border:1px solid var(--line);border-top:1px solid rgba(255,255,255,.06);border-radius:0 0 14px 14px}
+.vst .vme{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.vst .dhl{font-size:12px;color:var(--mute)}
+.vst .dspb{width:auto!important;gap:4px}.vst .dspb button{flex:0 0 auto!important;min-height:26px;padding:3px 11px;font-size:11.5px;border-width:1px}
+.vst .dhs{margin-left:auto;min-height:26px;padding:3px 10px;font-size:11.5px;gap:7px;background:transparent;border-color:rgba(255,255,255,.12)}
+.vst .dhs i{font-style:normal}
+@media(max-width:600px){.vst{padding:5px 8px 6px 10px;gap:6px}.vst .dhs i{display:none}.vst .dhs span::before{content:"· "}.vst .dspb button{padding:3px 9px}}
+@media(max-width:360px){.vst .dhl{display:none}}
 .dsprow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1));width:100%;background:none;border-left:0;border-right:0;border-top:0;color:inherit;font:inherit;text-align:left}
 .dsprow:last-of-type{border-bottom:0}button.dsprow{cursor:pointer}
 .dspi{flex:1;min-width:0;display:flex;flex-direction:column}.dspi b{font-size:14.5px}.dspi small{color:#aab8e0;font-weight:600;font-size:12.5px}
@@ -453,6 +462,6 @@ body.ro #crestBtn{pointer-events:none}
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="bulkIn" accept="image/*" multiple hidden>
 
-<script src="app.js?v=67"></script>
+<script src="app.js?v=68"></script>
 </body>
 </html>
