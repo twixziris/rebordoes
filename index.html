@@ -47,6 +47,7 @@ h1,h2,h3{margin:0;line-height:1.08;text-wrap:balance}
 .seasel{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seamenu{position:fixed;z-index:200;background:#fff;color:#0a1a45;border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45);padding:5px;min-width:220px;max-width:calc(100vw - 24px)}
 .seamenu[hidden]{display:none}
+[hidden]{display:none!important}
 .seai{display:flex;align-items:center;gap:2px;border-radius:7px}
 .seai:hover{background:#eef2fc}.seai.on{background:#dce6ff}
 .seapick{flex:1;min-width:0;text-align:left;background:none;border:0;font:inherit;font-size:14px;font-weight:600;color:inherit;padding:9px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -84,6 +85,10 @@ main{max-width:1320px;margin:0 auto;padding:22px max(4vw,14px) calc(60px + env(s
 label.f{display:grid;gap:5px;font-size:13px;font-weight:600;color:var(--mute)}
 input[type=text],input[type=number],input[type=date],input[type=time],input[type=search],select,textarea{width:100%;min-height:44px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:#0a1a45;font-size:16px;color:var(--ink)}
 textarea{min-height:80px;resize:vertical}
+/* iPhone: data e hora com o mesmo tamanho e alinhamento dos outros campos */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:24px}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+.f{min-width:0}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.08);white-space:nowrap}
 .chip.orange{background:rgba(255,140,50,.2);color:#ffc89a}
 .pc.off .ph img,.pc.off .ph .ini{filter:grayscale(1);opacity:.55}
@@ -462,6 +467,6 @@ body.ro #crestBtn{pointer-events:none}
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="bulkIn" accept="image/*" multiple hidden>
 
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 </body>
 </html>

@@ -322,7 +322,7 @@ function normalize(d){
   delete o.amCast;
   o.players.forEach(p=>{p.sea=(Array.isArray(p.sea)?p.sea:[]).map(String).filter(x=>SEAID.test(x));if(!p.sea.length)p.sea=['2627']});
   o.agenda.forEach(e=>{if(e&&e.pres!=null)e.pres=Array.isArray(e.pres)?e.pres.map(String).filter(x=>/^[A-Za-z0-9_-]{1,60}$/.test(x)):undefined});
-  o.games.forEach(g=>{if(g.posterP!=null&&!/^[A-Za-z0-9_-]{1,60}$/.test(String(g.posterP)))delete g.posterP;if(g.convPub!=null&&!/^[0-9T:.\-Z+]{10,40}$/.test(String(g.convPub)))delete g.convPub});
+  o.games.forEach(g=>{if(g.posterP!=null&&!/^[A-Za-z0-9_-]{1,60}$/.test(String(g.posterP)))delete g.posterP;if(g.five!=null){g.five=Array.isArray(g.five)?g.five.map(String).filter(x=>/^[A-Za-z0-9_-]{1,60}$/.test(x)).slice(0,5):undefined;if(!g.five)delete g.five}if(g.convPub!=null&&!/^[0-9T:.\-Z+]{10,40}$/.test(String(g.convPub)))delete g.convPub});
   o.games.forEach(g=>{if(g.comp==='Campeonato')g.comp='ACFAST 26/27';g.events=Array.isArray(g.events)?g.events:[];g.squad=Array.isArray(g.squad)?g.squad:[];if(g.sea!=null&&!/^\d{4}[a-z]$/.test(String(g.sea)))delete g.sea});
   return o;
 }
@@ -1633,7 +1633,47 @@ async function drawResultPost(x,g,pid,bgImg){const W=1080,H=1350;
   TX(x,scH(g,'  -  '),W/2,by+78,MOF(900,140),'#fff');TX(x,A.name,190,by+178,MOF(800,fitM(x,A.name,300,24,800)),'#fff');TX(x,B.name,W-190,by+178,MOF(800,fitM(x,B.name,300,24,800)),'#fff');
   const d=pd(g.date);const info=[g.comp,g.round,d?d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear():''].filter(Boolean).join(' · ').toUpperCase();if(info)TX(x,info,W/2,by+222,MOF(700,fitM(x,info,900,20,700)),'rgb(200,212,240)');
   await sponsorRow(x,W,1218,112,'PATROCINADO POR',1194)}
+/* ---- 5 inicial: as 5 escolhidas entre as convocadas, dispostas como em campo ---- */
+const POSO={'Guarda-redes':0,'Fixo':1,'Ala':2,'Universal':3,'Pivô':4};
+function fivePool(g){const sea=gSeaOf(g);const sq=(g.squad||[]).map(pl).filter(p=>p&&!isStaff(p));return (sq.length?sq:posterAll(g)).sort((a,b)=>(POSO[a.pos]??3)-(POSO[b.pos]??3)||(+a.num||99)-(+b.num||99))}
+function fiveDefault(g){const pool=fivePool(g),ids=pool.map(p=>p.id);const f=(g.five||[]).filter(id=>ids.includes(id));if(f.length)return f.slice(0,5);
+  const gr=pool.filter(p=>p.pos==='Guarda-redes');const out=pool.filter(p=>p.pos!=='Guarda-redes');return (gr.length?[gr[0]]:[]).concat(out).slice(0,5).map(p=>p.id)}
+/* distribui pelas posições: GR atrás, fixo, duas alas, pivô à frente */
+function fiveSlots(ids){const ps=ids.map(pl).filter(Boolean);const slot={gr:null,fixo:null,ae:null,ad:null,piv:null};const rest=[];
+  const take=(k,f)=>{if(slot[k])return;const i=ps.findIndex(f);if(i>=0)slot[k]=ps.splice(i,1)[0]};
+  take('gr',p=>p.pos==='Guarda-redes');take('piv',p=>p.pos==='Pivô');take('fixo',p=>p.pos==='Fixo');take('ae',p=>p.pos==='Ala');take('ad',p=>p.pos==='Ala');
+  ['gr','fixo','ae','ad','piv'].forEach(k=>{if(!slot[k]&&ps.length)slot[k]=ps.shift()});return slot}
+async function drawFiveCard(x,p,cx,top,w,h){if(!p)return;const r=22,ph0=h-74;
+  x.save();x.shadowColor='rgba(0,0,0,.45)';x.shadowBlur=26;x.shadowOffsetY=10;rrect(x,cx-w/2,top,w,h,r);const bg=x.createLinearGradient(0,top,0,top+h);bg.addColorStop(0,'#1d3f9e');bg.addColorStop(1,'#0b1d55');x.fillStyle=bg;x.fill();x.restore();
+  x.save();rrect(x,cx-w/2,top,w,h,r);x.clip();
+  const rg=x.createRadialGradient(cx,top+ph0*.55,10,cx,top+ph0*.55,w*.7);rg.addColorStop(0,'rgba(90,150,255,.55)');rg.addColorStop(1,'rgba(90,150,255,0)');x.fillStyle=rg;x.fillRect(cx-w/2,top,w,ph0);
+  if(p.num){x.font=`800 ${Math.round(h*.5)}px "Barlow Condensed", Montserrat, sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillStyle='rgba(255,255,255,.10)';x.fillText(String(p.num),cx,top+ph0*.45)}
+  const cut=PH[cutKey(p.id)]?await loadImg(PH[cutKey(p.id)]):null;
+  if(cut){const hh=ph0-6,ww=cut.width*hh/cut.height;x.drawImage(cut,cx-ww/2,top+ph0-hh,ww,hh)}
+  else{const im=ph(p.id)?await loadImg(ph(p.id)):null;if(im)cover(x,im,cx-w/2,top,w,ph0);
+    else{x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.arc(cx,top+ph0*.42,w*.2,0,7);x.fill();x.beginPath();x.ellipse(cx,top+ph0*.98,w*.36,ph0*.3,0,Math.PI,0);x.fill()}}
+  const fd=x.createLinearGradient(0,top+ph0-60,0,top+ph0);fd.addColorStop(0,'rgba(11,29,85,0)');fd.addColorStop(1,'rgba(11,29,85,.9)');x.fillStyle=fd;x.fillRect(cx-w/2,top+ph0-60,w,60);
+  x.fillStyle='rgb(205,30,45)';x.fillRect(cx-w/2,top+ph0,w,h-ph0);x.restore();
+  x.save();rrect(x,cx-w/2,top,w,h,r);x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.55)';x.stroke();x.restore();
+  const nm=nm1(p).toUpperCase(),lab=(p.num?p.num+' · ':'')+nm;TX(x,lab,cx,top+ph0+(h-ph0)/2+1,MOF(900,fitM(x,lab,w-20,30,900)),'#fff')}
+async function drawFivePoster(x,g,ids){const W=1080,H=1350;posterBg(x,W,H);
+  /* meio-campo desenhado por trás */
+  x.save();x.strokeStyle='rgba(255,255,255,.13)';x.lineWidth=5;rrect(x,70,230,W-140,890,26);x.stroke();x.beginPath();x.arc(W/2,230,150,0,Math.PI);x.stroke();
+  x.beginPath();x.arc(W/2-110,1120,230,Math.PI,Math.PI*1.5);x.lineTo(W/2+110,890);x.arc(W/2+110,1120,230,Math.PI*1.5,0);x.stroke();x.restore();
+  TX(x,'5 INICIAL',W/2,88,MOF(900,96),'#fff');x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-90,146,180,6);
+  const vs=(away(g)?shortOpp(g.opp)+' VS REBORDÕES':'REBORDÕES VS '+shortOpp(g.opp));TX(x,vs,W/2,190,MOF(800,fitM(x,vs,900,32,800)),'#fff');
+  if(g.comp||g.round){const t=[g.comp,g.round].filter(Boolean).join(' · ').toUpperCase();TX(x,t,W/2,228,MOF(700,fitM(x,t,800,20,700)),'rgb(200,212,240)')}
+  const S5=fiveSlots(ids),cw=220,chh=250;
+  await drawFiveCard(x,S5.piv,W/2,252,cw,chh);
+  await drawFiveCard(x,S5.ae,W/2-310,410,cw,chh);await drawFiveCard(x,S5.ad,W/2+310,410,cw,chh);
+  await drawFiveCard(x,S5.fixo,W/2,556,cw,chh);
+  await drawFiveCard(x,S5.gr,W/2,852,cw,chh-20);
+  const d=pd(g.date);const dt=[d?(DIA[d.getDay()]+' · '+d.getDate()+' '+MES[d.getMonth()]).toUpperCase():'',g.time||''].filter(Boolean).join('  ·  ');
+  if(dt)TX(x,dt,W/2,1150,MOF(900,fitM(x,dt,900,40,900)),'#fff',3);
+  await sponsorRow(x,W,1218,112,'PATROCINADO POR',1194)}
 function posterCaption(g,k){const home=away(g)?g.opp+' vs FC Rebordões':'FC Rebordões vs '+g.opp,d=pd(g.date);
+  if(k==='cinco'){const S5=fiveSlots(fiveDefault(g));const L=[['🧤',S5.gr],['🛡️',S5.fixo],['⚡',S5.ae],['⚡',S5.ad],['🎯',S5.piv]].filter(a=>a[1]).map(([e,p])=>`${e} ${p.num?p.num+' · ':''}${p.name}`).join('\n');
+    return `🔴🔵 O NOSSO 5 INICIAL!\n\n${home}${g.comp?'\n🏆 '+g.comp+(g.round?' · '+g.round:''):''}\n\n${L}\n\nVamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
   if(k==='res'){const r=resL(g);const sc=away(g)?`${g.opp} ${g.ga}-${g.gf} FC Rebordões`:`FC Rebordões ${g.gf}-${g.ga} ${g.opp}`;
     return `${r==='V'?'✅ VITÓRIA!':r==='E'?'🤝 Empate.':'Derrota.'}\n\n${sc}${g.comp?'\n'+g.comp+(g.round?' · '+g.round:''):''}\n\n${r==='V'?'Grande jogo, equipa! Obrigado a todos pelo apoio 💪🔴🔵':'Cabeça erguida, vamos com tudo para o próximo! 💪🔴🔵'}\n\n#FCRebordões #FutsalFeminino #ACFAST`}
   return `🔴🔵 DIA DE JOGO!\n\n${home}${g.comp?'\n🏆 '+g.comp+(g.round?' · '+g.round:''):''}\n📅 ${d?DIAL[d.getDay()]+', '+d.getDate()+' de '+MESL[d.getMonth()]:'Data por confirmar'}${g.time?'\n⏰ '+g.time:''}${g.venue?'\n📍 '+g.venue:''}\n\nVem apoiar a nossa equipa! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
@@ -1642,12 +1682,13 @@ function readKeep(file,maxH,maxW){return new Promise((res,rej)=>{if(!/^image\//.
   const k=Math.min(1,maxH/im.height,(maxW||9999)/im.width);const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   let out=c.toDataURL('image/webp',.9);if(!out.startsWith('data:image/webp'))out=c.toDataURL('image/png');res(out)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
 function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g||!hasPoster(g))return;$('#md').onclick=null;
-  let k=g.status==='done'?'res':'jogo',pid=posterPick(g),bgImg=null,cap='',busy=0;const all=posterAll(g);const ed=isEditor();
+  let k=g.status==='done'?'res':'jogo',five=fiveDefault(g),pid=posterPick(g),bgImg=null,cap='',busy=0;const all=posterAll(g);const ed=isEditor();
   openM(`<h3>Cartaz para o Instagram</h3>
-  <div class="fg"><label class="f">Tipo<select id="pkK"><option value="jogo" ${k==='jogo'?'selected':''}>Cartaz de dia de jogo</option>${g.status==='done'?`<option value="res" selected>Resultado final</option>`:''}</select></label>
-  <label class="f">Atleta do cartaz<select id="pkP">${all.map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.name)}${PH[cutKey(p.id)]?'':ph(p.id)?' (foto da ficha)':' (sem foto)'}</option>`).join('')}</select></label>
-  <label class="f w" id="pkBgW" ${k==='res'?'':'hidden'}>Foto de fundo do resultado (opcional, ex.: festejo ou foto de equipa)<input type="file" id="pkBg" accept="image/*"></label></div>
-  <p class="note" style="margin-top:4px">${g.posterP?'Atleta escolhida para este jogo.':'A app escolhe uma atleta diferente em cada jogo da época.'}${ed?' Se mudares a atleta, fica guardada neste jogo.':''}</p>
+  <div class="fg"><label class="f">Tipo<select id="pkK"><option value="jogo" ${k==='jogo'?'selected':''}>Cartaz de dia de jogo</option><option value="cinco">5 inicial</option>${g.status==='done'?`<option value="res" selected>Resultado final</option>`:''}</select></label>
+  <label class="f" id="pkPW">Atleta do cartaz<select id="pkP">${all.map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>${esc(p.name)}${PH[cutKey(p.id)]?'':ph(p.id)?' (foto da ficha)':' (sem foto)'}</option>`).join('')}</select></label>
+  <label class="f w" id="pkBgW" ${k==='res'?'':'hidden'}>Foto de fundo do resultado (opcional, ex.: festejo ou foto de equipa)<input type="file" id="pkBg" accept="image/*"></label>
+  <div class="f w" id="pk5W" hidden><span>Escolhe as 5 (${(g.squad||[]).length?'entre as convocadas':'ainda não há convocadas: mostra o plantel'}) · <b id="pk5N"></b></span><div class="chk" id="pk5" style="margin-top:6px">${fivePool(g).map(p=>`<label><input type="checkbox" value="${esc(p.id)}">${esc(p.num?p.num+' · ':'')}${esc(nm1(p))}${p.pos?` <small class="muted">${esc(p.pos==='Guarda-redes'?'GR':p.pos)}</small>`:''}</label>`).join('')}</div></div></div>
+  <p class="note" id="pkNote" style="margin-top:4px">${g.posterP?'Atleta escolhida para este jogo.':'A app escolhe uma atleta diferente em cada jogo da época.'}${ed?' Se mudares a atleta, fica guardada neste jogo.':''}</p>
   <div style="margin-top:10px;display:flex;justify-content:center;background:rgba(0,0,0,.25);border-radius:14px;padding:12px"><canvas id="pkC" width="1080" height="1350" style="width:auto;max-width:100%;max-height:56vh;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.4)"></canvas></div>
   <div class="mact"><button class="btn red" id="pkShare">Partilhar</button><button class="btn" id="pkDl">Descarregar imagem</button><button class="btn ghost" id="pkCap">Copiar legenda</button><span class="sp"></span><button class="btn ghost" id="pkBack">Voltar ao jogo</button></div>
   ${ed?`<details class="card" style="margin-top:14px"><summary class="h3" style="cursor:pointer;margin:0">Patrocinadores e fotos recortadas</summary>
@@ -1658,11 +1699,15 @@ function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g||!hasPoster(
     <div class="mact" style="margin-top:6px"><label class="btn sm">Escolher recorte desta atleta<input type="file" accept="image/png,image/webp" id="pkCut" hidden></label><button class="btn sm ghost" id="pkCutX" ${PH[cutKey(pid)]?'':'hidden'}>Tirar recorte</button><label class="btn sm ghost">Importar ficheiro de recortes e logos<input type="file" accept=".json,application/json" id="pkImp" hidden></label></div></details>`:''}`,true);
   const c=$('#pkC');
   async function draw(){const my=++busy;const off=document.createElement('canvas');off.width=1080;off.height=1350;const x=off.getContext('2d');await postFonts();try{await document.fonts.load('900 60px Montserrat')}catch(e){}
-    if(k==='res')await drawResultPost(x,g,pid,bgImg);else await drawGamePoster(x,g,pid);cap=posterCaption(g,k);if(my!==busy)return;c.getContext('2d').drawImage(off,0,0)}
-  $('#pkK').onchange=e=>{k=e.target.value;$('#pkBgW').hidden=k!=='res';draw()};
+    if(k==='res')await drawResultPost(x,g,pid,bgImg);else if(k==='cinco')await drawFivePoster(x,g,five);else await drawGamePoster(x,g,pid);cap=posterCaption(g,k);if(my!==busy)return;c.getContext('2d').drawImage(off,0,0)}
+  const sync5=()=>{const on=k==='cinco';$('#pk5W').hidden=!on;$('#pkPW').hidden=on;$('#pkNote').hidden=on;$$('#pk5 input').forEach(c=>{c.checked=five.includes(c.value);c.disabled=!c.checked&&five.length>=5});$('#pk5N').textContent=five.length+' de 5'};
+  $('#pkK').onchange=e=>{k=e.target.value;$('#pkBgW').hidden=k!=='res';sync5();draw()};
+  $('#pk5').onchange=e=>{const c=e.target;if(!c.value)return;if(c.checked){if(five.length<5)five.push(c.value)}else five=five.filter(v=>v!==c.value);
+    if(ed&&!isRO()){g.five=five.slice();const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i].five=five.slice();save()}sync5();draw()};
+  sync5();
   $('#pkP').onchange=e=>{pid=e.target.value;if(ed&&!isRO()){g.posterP=pid;const i=S.games.findIndex(x=>x.id===g.id);if(i>=0)S.games[i].posterP=pid;save()}if($('#pkCutX'))$('#pkCutX').hidden=!PH[cutKey(pid)];draw()};
   $('#pkBg').onchange=e=>{const f=e.target.files[0];if(!f)return;readKeep(f,1600,1600).then(src=>loadImg(src)).then(im=>{bgImg=im;draw()}).catch(()=>toast('Não foi possível abrir a foto.'))};
-  const fname=()=>'rebordoes-'+(k==='res'?'resultado':'cartaz')+'-'+norm(g.opp).replace(/[^a-z0-9]+/g,'-')+(g.date?'-'+g.date:'')+'.png';
+  const fname=()=>'rebordoes-'+(k==='res'?'resultado':k==='cinco'?'5-inicial':'cartaz')+'-'+norm(g.opp).replace(/[^a-z0-9]+/g,'-')+(g.date?'-'+g.date:'')+'.png';
   const blob=()=>new Promise(r=>c.toBlob(r,'image/png'));
   const dl=async()=>{const b=await blob();const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=fname();document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagem descarregada')};
   $('#pkDl').onclick=dl;
