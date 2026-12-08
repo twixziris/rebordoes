@@ -658,7 +658,7 @@ function renderGames(){
     if(mine)v+=`<span class="dhl">Vais?</span>${dispBtns(id,ME)}`;
     if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} por responder</span></button>`}
     return v?`<div class="vst" id="vst-${esc(id)}">${v}</div>`:''};
-  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(e=>eitem(e)+vstrip(e.id)).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
+  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,3).map(e=>eitem(e)+vstrip(e.id)).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>3?`<p class="note">E mais ${evs.length-3} ${evs.length-3===1?'evento':'eventos'} no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
 $('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('#calMes').value,sea=seasonOf(calKey(y,m));
   if(!S.seasons.some(x=>x.id===sea)){toast('Não há época '+seaLabel(sea)+' na app.');renderGames();return}
