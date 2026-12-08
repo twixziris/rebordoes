@@ -1672,21 +1672,21 @@ function futsalHalf(x,W,m,T){const L=W/2-10*m,R=W/2+10*m,B=T+20*m;
   const v=x.createLinearGradient(0,T-16,0,T+140);v.addColorStop(0,'rgba(4,10,30,.6)');v.addColorStop(1,'rgba(4,10,30,0)');x.fillStyle=v;x.fillRect(L-16,T-16,R-L+32,156);x.restore()}
 /* formato story do Instagram (1080x1920): o topo e o fundo ficam livres para a interface do Instagram */
 async function drawFivePoster(x,g,ids){const W=1080,H=1920;posterBg(x,W,H);
-  futsalHalf(x,W,46,560);
-  TX(x,'5 INICIAL',W/2,300,MOF(900,104),'#fff');x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-100,362,200,7);
-  const [A,B]=await crestPair(g,0,110);const lc=W/2-150,rc=W/2+150,ly=460;
+  futsalHalf(x,W,46,500);
+  TX(x,'5 INICIAL',W/2,215,MOF(900,110),'#fff');x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-100,280,200,7);
+  const [A,B]=await crestPair(g,0,160);const lc=W/2-185,rc=W/2+185,ly=392;
   if(A.img)x.drawImage(A.img,lc-A.img.width/2,ly-A.img.height/2);if(B.img)x.drawImage(B.img,rc-B.img.width/2,ly-B.img.height/2);
   if(!A.img)TX(x,A.name,lc,ly,MOF(800,fitM(x,A.name,220,30,800)),'#fff');if(!B.img)TX(x,B.name,rc,ly,MOF(800,fitM(x,B.name,220,30,800)),'#fff');
-  TX(x,'VS',W/2,ly+2,MOF(900,56),'#fff',2);
+  TX(x,'VS',W/2,ly+2,MOF(900,64),'#fff',2);
   const S5=fiveSlots(ids),cw=236,chh=272;
-  await drawFiveCard(x,S5.piv,W/2,580,cw,chh);
-  await drawFiveCard(x,S5.ae,W/2-312,770,cw,chh);await drawFiveCard(x,S5.ad,W/2+312,770,cw,chh);
-  await drawFiveCard(x,S5.fixo,W/2,918,cw,chh);
-  await drawFiveCard(x,S5.gr,W/2,1232,cw,chh-30);
+  await drawFiveCard(x,S5.piv,W/2,520,cw,chh);
+  await drawFiveCard(x,S5.ae,W/2-312,710,cw,chh);await drawFiveCard(x,S5.ad,W/2+312,710,cw,chh);
+  await drawFiveCard(x,S5.fixo,W/2,858,cw,chh);
+  await drawFiveCard(x,S5.gr,W/2,1172,cw,chh-30);
   const d=pd(g.date);const dt=[d?(DIA[d.getDay()]+' · '+d.getDate()+' '+MES[d.getMonth()]).toUpperCase():'',g.time||''].filter(Boolean).join('  ·  ');
-  if(dt)TX(x,dt,W/2,1575,MOF(900,fitM(x,dt,900,48,900)),'#fff',3);
-  if(g.venue){const v=g.venue.toUpperCase();TX(x,v,W/2,1630,MOF(800,fitM(x,v,900,28,800)),'rgb(200,212,240)')}
-  await sponsorRow(x,W,1690,120,'PATROCINADO POR',1668)}
+  if(dt)TX(x,dt,W/2,1505,MOF(900,fitM(x,dt,900,48,900)),'#fff',3);
+  if(g.venue){const v=g.venue.toUpperCase();TX(x,v,W/2,1558,MOF(800,fitM(x,v,900,28,800)),'rgb(200,212,240)')}
+  await sponsorRow(x,W,1636,170,'PATROCINADO POR',1608)}
 function posterCaption(g,k){const home=away(g)?g.opp+' vs FC Rebordões':'FC Rebordões vs '+g.opp,d=pd(g.date);
   if(k==='cinco'){const S5=fiveSlots(fiveDefault(g));const L=[['🧤',S5.gr],['🛡️',S5.fixo],['⚡',S5.ae],['⚡',S5.ad],['🎯',S5.piv]].filter(a=>a[1]).map(([e,p])=>`${e} ${p.num?p.num+' · ':''}${p.name}`).join('\n');
     return `🔴🔵 O NOSSO 5 INICIAL!\n\n${home}${g.comp?'\n🏆 '+g.comp+(g.round?' · '+g.round:''):''}\n\n${L}\n\nVamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
