@@ -1482,9 +1482,6 @@ function attend(){const sea=seaBase(selSea());const tr=S.agenda.filter(e=>e.type
 /* parte extra da janela de um evento: disponibilidade, presenças e aviso */
 function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?'<p class="note" style="margin-top:10px">🔔 Toda a equipa recebe uma notificação deste evento.</p>':'';
   let h='';const x=id?findEv(id):null;
-  if(x&&DISPOK){h+=`<div class="h3" style="margin-top:14px">Disponibilidade</div><div class="dsum" data-dsps="${esc(id)}">${dispSummary(x)}</div>`;
-    if(ME&&e.date>=TODAY)h+=`<div style="margin-top:8px">${dispBtns(id,ME)}</div>`;
-    h+=`<button type="button" class="btn sm ghost" style="margin-top:8px" data-dspev="${esc(id)}">Ver quem vai</button>`}
   if(isEditor()&&e.type==='Treino'&&e.date<=TODAY){const ps=S.players.filter(p=>!isStaff(p)&&inPlantel(p,seasonOf(e.date))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const pr=Array.isArray(e.pres)?e.pres:[];
     h+=`<div class="h3" style="margin-top:14px">Presenças <button type="button" class="btn sm ghost" id="ePresAll">Todas</button>${DISPOK&&id?' <button type="button" class="btn sm ghost" id="ePresVou">Quem disse «Vou»</button>':''}</div>
     <div class="chk" id="ePres">${ps.map(p=>`<label><input type="checkbox" value="${esc(p.id)}" ${pr.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('')}</div>
@@ -1505,10 +1502,6 @@ function evExtraSave(e,e0,id){if($('#ePres')){const pr=$$('#ePres input:checked'
 /* parte extra da janela de um jogo: disponibilidade, convocatória e cartaz */
 function gameExtra(g,id){if(!id)return '';let h='<div class="gx">';
   if(hasPoster(g))h+=`<button type="button" class="btn sm" id="gPk">${g.status==='done'?'Resultado e cartaz para o Instagram':'Cartaz para o Instagram'}</button>`;
-  const x=findEv(id);
-  if(x&&DISPOK&&g.status!=='done'){h+=`<div class="dsum" data-dsps="${esc(id)}" style="margin-top:10px">${dispSummary(x)}</div>`;
-    if(ME&&g.date>=TODAY)h+=`<div style="margin-top:8px"><span class="muted" style="font-size:13px;font-weight:700;margin-right:6px">A tua resposta</span>${dispBtns(id,ME)}</div>`;
-    h+=`<button type="button" class="btn sm ghost" style="margin-top:8px" data-dspev="${esc(id)}">Ver quem vai</button>`}
   return h+'</div>'}
 function convExtra(g,id){if(!id||!isEditor()||!useAuth()||g.status==='done')return '';
   return `<div style="margin-top:8px"><button type="button" class="btn sm red" id="gPub">${g.convPub?'Publicar outra vez e avisar':'Publicar convocatória e avisar as jogadoras'}</button>${g.convPub?` <span class="muted" style="font-size:12.5px">Publicada a ${esc(fmtDT(g.convPub))}</span>`:''}</div>`}
