@@ -655,7 +655,7 @@ function renderGames(){
   const eitem=e=>{const d=pd(e.date);return `<button class="gi ev" data-eid="${esc(e.id)}"><span class="dt" style="box-shadow:inset 3px 0 0 ${ecol(e.type)}"><b>${d.getDate()}</b><span>${MES[d.getMonth()]}</span></span><span><span class="t">${esc(e.title||e.type)}</span><br><span class="s">${DIA[d.getDay()]}${e.time?' · '+esc(e.time)+(e.end?'–'+esc(e.end):''):''}${e.place?' · '+esc(e.place):''}</span></span><span class="chip" style="background:${ecol(e.type)}33;color:#fff">${esc(e.type)}</span></button>`};
   /* votação discreta: "Vais?" Vou / Não vou (quem tem a conta ligada) e contagem (equipa técnica) */
   const vstrip=id=>{if(!useAuth()||!DISPOK)return '';const x=findEv(id);if(!x)return '';const mine=ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME);let v='';
-    if(mine)v+=`<span class="vme"><span class="dhl">Vais?</span>${dispBtns(id,ME)}</span>`;
+    if(mine)v+=`<span class="vme">${dispBtns(id,ME)}</span>`;
     if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai · ${c.sem} por responder"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem}<i> por responder</i></span></button>`}
     return v?`<div class="vst" id="vst-${esc(id)}">${v}</div>`:''};
   $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,3).map(e=>eitem(e)+vstrip(e.id)).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>3?`<p class="note">E mais ${evs.length-3} ${evs.length-3===1?'evento':'eventos'} no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
@@ -1434,7 +1434,7 @@ function refreshDisp(){if(loaded){renderHome();if(location.hash==='#jogos')rende
 function findEv(id){const g=S.games.find(x=>x.id===id);if(g)return {id,k:'g',date:g.date,time:g.time||'',g};const e=S.agenda.find(x=>x.id===id);return e?{id,k:'e',date:e.date,time:e.time||'',e}:null}
 /* só Vou / Não vou: respostas antigas 'talvez' contam como sem resposta */
 const dkey=v=>v==='vou'||v==='nao'?v:'sem';
-function dispCount(x){const r=DISP[x.id]||{},c={vou:0,nao:0,sem:0};evPlayers(x).forEach(p=>{c[dkey(r[p.id])]++});return c}
+function dispCount(x){const r=DISP[x.id]||{},c={vou:0,nao:0,sem:0};evPlayers(x).concat(evStaff(x)).forEach(p=>{c[dkey(r[p.id])]++});return c}
 const dispSummary=x=>{const c=dispCount(x);return `<span class="dsc vou">${DSPI.vou} ${c.vou} ${c.vou===1?'vai':'vão'}</span><span class="dsc nao">${DSPI.nao} ${c.nao} não</span><span class="dsc sem">${c.sem} sem resposta</span>`};
 const dispBtns=(ev,pid)=>{const cur=(DISP[ev]||{})[pid];return `<span class="dspb" data-dspw="${esc(ev)}" data-p="${esc(pid)}">${['vou','nao'].map(r=>`<button type="button" class="${r}${cur===r?' on':''}" data-dsp="${esc(ev)}|${esc(pid)}|${r}" aria-pressed="${cur===r}">${DSPL[r]}</button>`).join('')}</span>`};
 const dispTag=(ev,pid)=>{if(!DISPOK)return '';const r=(DISP[ev]||{})[pid];return `<span class="dspt ${r||'sem'}" data-dspt="${esc(ev)}|${esc(pid)}" title="${r?DSPL[r]:'Sem resposta'}">${r?DSPI[r]:'·'}</span>`};
@@ -1442,7 +1442,7 @@ const dispTag=(ev,pid)=>{if(!DISPOK)return '';const r=(DISP[ev]||{})[pid];return
 /* disponibilidade discreta no cartão do próximo jogo: "Vais?" + contagem (equipa técnica) + botão para a lista completa */
 function dispHud(nx){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21);const mine=ME&&pl(ME);
   const pend=mine?evs.filter(x=>!(DISP[x.id]||{})[ME]).length:0;let h='';
-  if(nx&&mine)h+=`<span class="dhl">Vais?</span>${dispBtns(nx.id,ME)}`;
+  if(nx&&mine)h+=`${dispBtns(nx.id,ME)}`;
   const fx=nx&&findEv(nx.id);if(fx&&isEditor()){const c=dispCount(fx);h+=`<button type="button" class="dhs" data-dspev="${esc(nx.id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} sem resposta</span></button>`}
   if(evs.length||mine)h+=`<button type="button" class="dhm" id="dispAll">${pend?`Disponibilidade · <b>${pend}</b> por responder`:'Disponibilidade'}</button>`;
   return h?`<div class="dhud">${h}</div>`:''}
@@ -1462,7 +1462,7 @@ function dispCard(){if(!useAuth()||!DISPOK)return '';const evs=dispEvents(21).sl
 /* lista completa de um jogo ou treino (equipa técnica pode responder por uma jogadora) */
 function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;const ps=evPlayers(x).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const r=DISP[id]||{};
   const grp=k=>ps.filter(p=>dkey(r[p.id])===k);
-  openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p>${ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME)?`<div class="vst" style="justify-content:flex-start;margin:4px 0 12px"><span class="dhl">Vais?</span>${dispBtns(id,ME)}</div>`:''}<div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
+  openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p>${ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME)?`<div class="vst" style="justify-content:flex-start;margin:4px 0 12px">${dispBtns(id,ME)}</div>`:''}<div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
     ${['vou','nao','sem'].map(k=>{const l=grp(k);return l.length?`<div class="h3" style="margin-top:12px">${k==='sem'?'Sem resposta':DSPL[k]} (${l.length})</div>${l.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''}).join('')}
     ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${dkey(r[p.id])!=='sem'?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
     <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir ${x.e.type==='Treino'?'treino':'evento'}</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
