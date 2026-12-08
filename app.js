@@ -1657,7 +1657,7 @@ async function drawFiveCard(x,p,cx,top,w,h){if(!p)return;const r=22,ph0=h-74;
   x.fillStyle='rgb(205,30,45)';x.fillRect(cx-w/2,top+ph0,w,h-ph0);x.restore();
   x.save();rrect(x,cx-w/2,top,w,h,r);x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.55)';x.stroke();x.restore();
   const nm=nm1(p).toUpperCase(),lab=(p.num?p.num+' · ':'')+nm;TX(x,lab,cx,top+ph0+(h-ph0)/2+1,MOF(900,fitM(x,lab,w-20,30,900)),'#fff')}
-function futsalHalf(x,W){const m=42,L=W/2-10*m,R=W/2+10*m,T=250,B=T+20*m;
+function futsalHalf(x,W,m,T){const L=W/2-10*m,R=W/2+10*m,B=T+20*m;
   x.save();const f=x.createLinearGradient(0,T,0,B);f.addColorStop(0,'#1a4fb8');f.addColorStop(1,'#123d96');x.fillStyle='rgba(10,30,90,.9)';rrect(x,L-16,T-16,R-L+32,B-T+32,18);x.fill();
   x.fillStyle=f;x.fillRect(L,T,R-L,B-T);
   for(let i=0;i<16;i++){x.fillStyle=i%2?'rgba(255,255,255,.03)':'rgba(0,0,0,.04)';x.fillRect(L,T+i*(B-T)/16,R-L,(B-T)/16)}
@@ -1670,22 +1670,23 @@ function futsalHalf(x,W){const m=42,L=W/2-10*m,R=W/2+10*m,T=250,B=T+20*m;
   x.lineWidth=6;x.strokeStyle='#fff';x.beginPath();x.moveTo(p1,B);x.lineTo(p1,B+24);x.lineTo(p2,B+24);x.lineTo(p2,B);x.stroke();
   x.lineWidth=1.5;x.strokeStyle='rgba(255,255,255,.35)';for(let i=1;i<6;i++){x.beginPath();x.moveTo(p1+i*(p2-p1)/6,B);x.lineTo(p1+i*(p2-p1)/6,B+24);x.stroke()}
   const v=x.createLinearGradient(0,T-16,0,T+140);v.addColorStop(0,'rgba(4,10,30,.6)');v.addColorStop(1,'rgba(4,10,30,0)');x.fillStyle=v;x.fillRect(L-16,T-16,R-L+32,156);x.restore()}
-async function drawFivePoster(x,g,ids){const W=1080,H=1350;posterBg(x,W,H);
-  /* campo de futsal (meio-campo, baliza em baixo) */
-  futsalHalf(x,W);
-  TX(x,'5 INICIAL',W/2,82,MOF(900,92),'#fff');x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-90,136,180,6);
-  const [A,B]=await crestPair(g,0,88);const lc=W/2-130,rc=W/2+130,ly=194;
+/* formato story do Instagram (1080x1920): o topo e o fundo ficam livres para a interface do Instagram */
+async function drawFivePoster(x,g,ids){const W=1080,H=1920;posterBg(x,W,H);
+  futsalHalf(x,W,46,560);
+  TX(x,'5 INICIAL',W/2,300,MOF(900,104),'#fff');x.fillStyle='rgb(205,30,45)';x.fillRect(W/2-100,362,200,7);
+  const [A,B]=await crestPair(g,0,110);const lc=W/2-150,rc=W/2+150,ly=460;
   if(A.img)x.drawImage(A.img,lc-A.img.width/2,ly-A.img.height/2);if(B.img)x.drawImage(B.img,rc-B.img.width/2,ly-B.img.height/2);
-  if(!A.img)TX(x,A.name,lc,ly,MOF(800,fitM(x,A.name,200,26,800)),'#fff');if(!B.img)TX(x,B.name,rc,ly,MOF(800,fitM(x,B.name,200,26,800)),'#fff');
-  TX(x,'VS',W/2,ly+2,MOF(900,48),'#fff',2);
-  const S5=fiveSlots(ids),cw=220,chh=250;
-  await drawFiveCard(x,S5.piv,W/2,252,cw,chh);
-  await drawFiveCard(x,S5.ae,W/2-310,410,cw,chh);await drawFiveCard(x,S5.ad,W/2+310,410,cw,chh);
-  await drawFiveCard(x,S5.fixo,W/2,556,cw,chh);
-  await drawFiveCard(x,S5.gr,W/2,852,cw,chh-20);
+  if(!A.img)TX(x,A.name,lc,ly,MOF(800,fitM(x,A.name,220,30,800)),'#fff');if(!B.img)TX(x,B.name,rc,ly,MOF(800,fitM(x,B.name,220,30,800)),'#fff');
+  TX(x,'VS',W/2,ly+2,MOF(900,56),'#fff',2);
+  const S5=fiveSlots(ids),cw=236,chh=272;
+  await drawFiveCard(x,S5.piv,W/2,580,cw,chh);
+  await drawFiveCard(x,S5.ae,W/2-312,770,cw,chh);await drawFiveCard(x,S5.ad,W/2+312,770,cw,chh);
+  await drawFiveCard(x,S5.fixo,W/2,918,cw,chh);
+  await drawFiveCard(x,S5.gr,W/2,1232,cw,chh-30);
   const d=pd(g.date);const dt=[d?(DIA[d.getDay()]+' · '+d.getDate()+' '+MES[d.getMonth()]).toUpperCase():'',g.time||''].filter(Boolean).join('  ·  ');
-  if(dt)TX(x,dt,W/2,1160,MOF(900,fitM(x,dt,900,40,900)),'#fff',3);
-  await sponsorRow(x,W,1218,112,'PATROCINADO POR',1194)}
+  if(dt)TX(x,dt,W/2,1575,MOF(900,fitM(x,dt,900,48,900)),'#fff',3);
+  if(g.venue){const v=g.venue.toUpperCase();TX(x,v,W/2,1630,MOF(800,fitM(x,v,900,28,800)),'rgb(200,212,240)')}
+  await sponsorRow(x,W,1690,120,'PATROCINADO POR',1668)}
 function posterCaption(g,k){const home=away(g)?g.opp+' vs FC Rebordões':'FC Rebordões vs '+g.opp,d=pd(g.date);
   if(k==='cinco'){const S5=fiveSlots(fiveDefault(g));const L=[['🧤',S5.gr],['🛡️',S5.fixo],['⚡',S5.ae],['⚡',S5.ad],['🎯',S5.piv]].filter(a=>a[1]).map(([e,p])=>`${e} ${p.num?p.num+' · ':''}${p.name}`).join('\n');
     return `🔴🔵 O NOSSO 5 INICIAL!\n\n${home}${g.comp?'\n🏆 '+g.comp+(g.round?' · '+g.round:''):''}\n\n${L}\n\nVamos com tudo! 💪\n\n#FCRebordões #FutsalFeminino #ACFAST`}
@@ -1713,8 +1714,8 @@ function posterModal(gid){const g=S.games.find(x=>x.id===gid);if(!g||!hasPoster(
     <p class="muted" style="margin-top:0">No cartaz fica melhor uma foto sem fundo (PNG). Sem ela, a app usa a foto da ficha.</p>
     <div class="mact" style="margin-top:6px"><label class="btn sm">Escolher recorte desta atleta<input type="file" accept="image/png,image/webp" id="pkCut" hidden></label><button class="btn sm ghost" id="pkCutX" ${PH[cutKey(pid)]?'':'hidden'}>Tirar recorte</button><label class="btn sm ghost">Importar ficheiro de recortes e logos<input type="file" accept=".json,application/json" id="pkImp" hidden></label></div></details>`:''}`,true);
   const c=$('#pkC');
-  async function draw(){const my=++busy;const off=document.createElement('canvas');off.width=1080;off.height=1350;const x=off.getContext('2d');await postFonts();try{await document.fonts.load('900 60px Montserrat')}catch(e){}
-    if(k==='res')await drawResultPost(x,g,pid,bgImg);else if(k==='cinco')await drawFivePoster(x,g,five);else await drawGamePoster(x,g,pid);cap=posterCaption(g,k);if(my!==busy)return;c.getContext('2d').drawImage(off,0,0)}
+  async function draw(){const my=++busy;const SH=k==='cinco'?1920:1350;const off=document.createElement('canvas');off.width=1080;off.height=SH;const x=off.getContext('2d');await postFonts();try{await document.fonts.load('900 60px Montserrat')}catch(e){}
+    if(k==='res')await drawResultPost(x,g,pid,bgImg);else if(k==='cinco')await drawFivePoster(x,g,five);else await drawGamePoster(x,g,pid);cap=posterCaption(g,k);if(my!==busy)return;if(c.height!==SH)c.height=SH;c.getContext('2d').drawImage(off,0,0)}
   const sync5=()=>{const on=k==='cinco';$('#pk5W').hidden=!on;$('#pkPW').hidden=on;$('#pkNote').hidden=on;$$('#pk5 input').forEach(c=>{c.checked=five.includes(c.value);c.disabled=!c.checked&&five.length>=5});$('#pk5N').textContent=five.length+' de 5'};
   $('#pkK').onchange=e=>{k=e.target.value;$('#pkBgW').hidden=k!=='res';sync5();draw()};
   $('#pk5').onchange=e=>{const c=e.target;if(!c.value)return;if(c.checked){if(five.length<5)five.push(c.value)}else five=five.filter(v=>v!==c.value);
