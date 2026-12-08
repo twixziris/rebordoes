@@ -658,7 +658,7 @@ function renderGames(){
     if(mine)v+=`<span class="dhl">Vais?</span>${dispBtns(id,ME)}`;
     if(isEditor()){const c=dispCount(x);v+=`<button type="button" class="dhs" data-dspev="${esc(id)}" title="Ver quem vai"><b class="vou">✓ ${c.vou}</b><b class="nao">✕ ${c.nao}</b><span>${c.sem} por responder</span></button>`}
     return v?`<div class="vst" id="vst-${esc(id)}">${v}</div>`:''};
-  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(e=>eitem(e)+(e.type==='Treino'?vstrip(e.id):'')).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
+  $('#gameList').innerHTML=`<h3>Próximos jogos</h3>${ups.map(g=>item(g)+vstrip(g.id)).join('')||'<p class="muted">Sem jogos marcados.</p>'}<h3 style="margin-top:18px">Próximos eventos</h3>${evs.slice(0,8).map(e=>eitem(e)+vstrip(e.id)).join('')||'<p class="muted">Sem treinos ou eventos marcados.</p>'}${evs.length>8?`<p class="note">E mais ${evs.length-8} eventos no calendário.</p>`:''}<h3 style="margin-top:18px">Resultados</h3>${res.map(item).join('')||'<p class="muted">Ainda sem resultados.</p>'}`;
 }
 $('#calTitle').addEventListener('change',()=>{const y=+$('#calAno').value,m=+$('#calMes').value,sea=seasonOf(calKey(y,m));
   if(!S.seasons.some(x=>x.id===sea)){toast('Não há época '+seaLabel(sea)+' na app.');renderGames();return}
@@ -1402,18 +1402,18 @@ const addDays=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return d.getFullYea
 /* próximos jogos e treinos (todas as competições), nas próximas 3 semanas */
 function dispEvents(days){const lim=addDays(TODAY,days||21);
   return [...S.games.filter(g=>g.status!=='done'&&g.date&&g.date>=TODAY&&g.date<=lim).map(g=>({id:g.id,k:'g',date:g.date,time:g.time||'',g})),
-    ...S.agenda.filter(e=>e.type==='Treino'&&e.date>=TODAY&&e.date<=lim).map(e=>({id:e.id,k:'e',date:e.date,time:e.time||'',e}))]
+    ...S.agenda.filter(e=>e.date>=TODAY&&e.date<=lim).map(e=>({id:e.id,k:'e',date:e.date,time:e.time||'',e}))]
     .filter(x=>SAFEEV.test(x.id)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
 const evSea=x=>x.k==='g'?gSeaOf(x.g):seasonOf(x.date);
 const evPlayers=x=>S.players.filter(p=>!isStaff(p)&&inPlantel(p,evSea(x)));
 const evStaff=x=>S.players.filter(p=>isStaff(p)&&inPlantel(p,evSea(x)));
-const evLabel=x=>x.k==='g'?(away(x.g)?esc(x.g.opp)+' vs FC Rebordões':'FC Rebordões vs '+esc(x.g.opp)):esc(x.e.title||'Treino');
-const evWhen=x=>{const d=pd(x.date);return `${x.k==='g'?'Jogo':'Treino'} · ${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${x.time?' · '+esc(x.time):''}`};
+const evLabel=x=>x.k==='g'?(away(x.g)?esc(x.g.opp)+' vs FC Rebordões':'FC Rebordões vs '+esc(x.g.opp)):esc(x.e.title||x.e.type||'Evento');
+const evWhen=x=>{const d=pd(x.date);return `${x.k==='g'?'Jogo':esc(x.e.type||'Evento')} · ${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${x.time?' · '+esc(x.time):''}`};
 async function loadMe(){if(!useAuth()||!AUTH||!AUTH.user||!ROLE)return;
   try{const r=await rest('/members?select=jogadora&user_id=eq.'+encodeURIComponent(AUTH.user.id));ME=(r&&r[0]&&r[0].jogadora)||null;DISPOK=true}catch(e){DISPOK=false}}
 async function loadDisp(){if(!useAuth()||!AUTH||!ROLE||dispBusy)return;dispBusy=true;
   try{if(!DISPOK)await loadMe();if(!DISPOK)return;
-    const ids=[...new Set(dispEvents(45).map(x=>x.id).concat(S.games.filter(g=>g.date&&g.date>=addDays(TODAY,-30)).map(g=>g.id),S.agenda.filter(e=>e.type==='Treino'&&e.date>=addDays(TODAY,-30)).map(e=>e.id)))].filter(i=>SAFEEV.test(i)).slice(0,150);
+    const ids=[...new Set(dispEvents(45).map(x=>x.id).concat(S.games.filter(g=>g.date&&g.date>=addDays(TODAY,-30)).map(g=>g.id),S.agenda.filter(e=>e.date>=addDays(TODAY,-30)).map(e=>e.id)))].filter(i=>SAFEEV.test(i)).slice(0,150);
     const D={};if(ids.length){const r=await rest('/disponibilidade?select=evento,jogadora,resposta&evento=in.('+ids.join(',')+')');(r||[]).forEach(o=>{(D[o.evento]=D[o.evento]||{})[o.jogadora]=o.resposta})}
     DISP=D;if(location.hash===''||location.hash==='#inicio')renderHome();if(location.hash==='#jogos')renderGames()}
   catch(e){if(e.status===404||/disponibilidade|does not exist|schema cache/i.test(e.message||''))DISPOK=false}
@@ -1465,7 +1465,7 @@ function dispModal(id){const x=findEv(id);if(!x)return;$('#md').onclick=null;con
   openM(`<h3>${evLabel(x)}</h3><p class="muted" style="margin-top:-6px">${evWhen(x)}</p>${ME&&evPlayers(x).concat(evStaff(x)).some(p=>p.id===ME)?`<div class="vst" style="justify-content:flex-start;margin:4px 0 12px"><span class="dhl">Vais?</span>${dispBtns(id,ME)}</div>`:''}<div class="dsum" data-dsps="${esc(id)}" style="margin-bottom:10px">${dispSummary(x)}</div>
     ${['vou','nao','sem'].map(k=>{const l=grp(k);return l.length?`<div class="h3" style="margin-top:12px">${k==='sem'?'Sem resposta':DSPL[k]} (${l.length})</div>${l.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''}).join('')}
     ${(()=>{const st=evStaff(x).sort((a,b)=>STAFF.indexOf(a.role)-STAFF.indexOf(b.role));return st.length?`<div class="h3" style="margin-top:16px">Equipa técnica</div>${st.map(p=>`<div class="dsprow">${avatar(p)}<div class="dspi"><b>${esc(p.name)}</b><small>${esc(p.role)} · ${dkey(r[p.id])!=='sem'?DSPL[r[p.id]]:'sem resposta'}</small></div>${isEditor()?dispBtns(id,p.id):''}</div>`).join('')}`:''})()}
-    <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir treino</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
+    <div class="mact">${x.k==='g'?`<button class="btn" id="dmGame">Abrir jogo</button>`:`<button class="btn" id="dmGame">Abrir ${x.e.type==='Treino'?'treino':'evento'}</button>`}<span class="sp"></span><button class="btn ghost" id="dmX">Fechar</button></div>`,true);
   $('#dmX').onclick=closeM;$('#dmGame').onclick=()=>x.k==='g'?gameModal(id):eventModal(id)}
 document.addEventListener('click',e=>{const rg=e.target.closest('[data-resg]');if(rg){e.preventDefault();gameModal(rg.dataset.resg);if($('#gSt'))$('#gSt').value='done';if($('#gGf'))setTimeout(()=>{$('#gGf').scrollIntoView({block:'center'});$('#gGf').focus()},50);return}
   const b=e.target.closest('[data-dsp]');if(b){e.preventDefault();e.stopPropagation();const [ev,p,r]=b.dataset.dsp.split('|');setDisp(ev,p,r);return}
@@ -1482,7 +1482,7 @@ function attend(){const sea=seaBase(selSea());const tr=S.agenda.filter(e=>e.type
 /* parte extra da janela de um evento: disponibilidade, presenças e aviso */
 function evExtra(e,id){if(e.type!=='Treino'&&!id)return isEditor()&&useAuth()?'<p class="note" style="margin-top:10px">🔔 Toda a equipa recebe uma notificação deste evento.</p>':'';
   let h='';const x=id?findEv(id):null;
-  if(x&&e.type==='Treino'&&DISPOK){h+=`<div class="h3" style="margin-top:14px">Disponibilidade</div><div class="dsum" data-dsps="${esc(id)}">${dispSummary(x)}</div>`;
+  if(x&&DISPOK){h+=`<div class="h3" style="margin-top:14px">Disponibilidade</div><div class="dsum" data-dsps="${esc(id)}">${dispSummary(x)}</div>`;
     if(ME&&e.date>=TODAY)h+=`<div style="margin-top:8px">${dispBtns(id,ME)}</div>`;
     h+=`<button type="button" class="btn sm ghost" style="margin-top:8px" data-dspev="${esc(id)}">Ver quem vai</button>`}
   if(isEditor()&&e.type==='Treino'&&e.date<=TODAY){const ps=S.players.filter(p=>!isStaff(p)&&inPlantel(p,seasonOf(e.date))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));const pr=Array.isArray(e.pres)?e.pres:[];
@@ -1498,8 +1498,8 @@ function evExtraSave(e,e0,id){if($('#ePres')){const pr=$$('#ePres input:checked'
   if(!isEditor()||!useAuth()||!e.date||e.date<TODAY)return null;
   const d=pd(e.date),when=`${DIA[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${e.time?' · '+e.time+(e.end?'–'+e.end:''):''}${e.place?' · '+e.place:''}`;
   const nome=e.type==='Treino'?'Treino':(e.title||e.type);
-  const vt=e.type==='Treino'?{votar:e.id}:{};
-  if(!id)return Object.assign({titulo:(e.type==='Treino'?'Novo treino marcado: vais?':'Novo evento: '+nome),corpo:when,vista:'#jogos',tag:'ev-'+e.id},vt);
+  const vt={votar:e.id};
+  if(!id)return Object.assign({titulo:(e.type==='Treino'?'Novo treino marcado: vais?':'Novo evento: '+nome+' · vais?'),corpo:when,vista:'#jogos',tag:'ev-'+e.id},vt);
   const mud=e.date!==e0.date||e.time!==e0.time||e.end!==e0.end||e.place!==e0.place||e.type!==e0.type||e.title!==e0.title;
   return mud?Object.assign({titulo:nome+' alterado',corpo:'Agora: '+when,vista:'#jogos',tag:'ev-'+e.id},vt):null}
 /* parte extra da janela de um jogo: disponibilidade, convocatória e cartaz */

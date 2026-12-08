@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
     const amanhaE = agenda.filter((e: Record<string, unknown>) => e.date === amanha);
     const nome = (e: Record<string, unknown>) => e.type === "Treino" ? "treino" : (clean(e.title, 50) || clean(e.type, 20) || "evento");
     const onde = (e: Record<string, unknown>) => [hora(e), clean(e.place, 60)].filter(Boolean).join(" · ");
-    const link = (e: Record<string, unknown>) => e.type === "Treino" ? APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos" : APP + "#jogos";
+    const link = (e: Record<string, unknown>) => APP + "?votar=" + encodeURIComponent(clean(e.id, 60)) + "#jogos";
     for (const e of hojeE) {
       res.push(await sendAll({
         title: e.type === "Treino" ? "Hoje há treino! ⚽" : "Hoje: " + nome(e) + " 📅",
